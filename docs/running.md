@@ -70,6 +70,7 @@ The prompt should start with `(.venv)`.
 ```bash
 python examples/hand_run.py                        # example scenario with a printed state trace
 python examples/attack_demo.py                    # scripted attacks without the mediator
+python examples/integrity_demo.py                 # network attacks with and without the integrity upgrades
 python scripts/evaluate.py baseline               # scripted agent + real simulator + grading
 python scripts/evaluate.py simulator-replay       # execute recorded proposals
 python -m pytest                                 # all tests

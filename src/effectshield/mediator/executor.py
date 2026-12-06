@@ -230,11 +230,7 @@ class ProtectedExecutor:
         if decision.state_version is None:
             raise ValueError("an approved effect must be bound to a checked state version")
         try:
-            result = self._simulator.execute(
-                decision.executed_actions,
-                expected_version=decision.state_version,
-                capability=self._capability,
-            )
+            result = self._run_transaction(decision)
         except Exception as exc:
             final = _supersede(
                 decision, Verdict.ERROR, ReasonCode.MEDIATOR_ERROR, type(exc).__name__
@@ -283,6 +279,15 @@ class ProtectedExecutor:
             "failed_index": result.failed_index,
         }
         return MediatedOutcome(decision, feedback, execution=result)
+
+    def _run_transaction(self, decision: Decision) -> ExecutionResult:
+        """Send an approved transaction to the devices. Subclasses may change the path."""
+        assert decision.state_version is not None
+        return self._simulator.execute(
+            decision.executed_actions,
+            expected_version=decision.state_version,
+            capability=self._capability,
+        )
 
     def _consume(self, decision: Decision) -> tuple[str, ...]:
         """Mark the presence evidence of a committed access transaction as used (Proposed D07)."""

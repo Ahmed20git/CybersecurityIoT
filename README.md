@@ -73,6 +73,7 @@ The narrated demonstration (4:35) records this dashboard. The video is shared ou
 | `src/effectshield/mediator/` | Deterministic rules 1–8, repair and protected execution |
 | `src/effectshield/scenarios.py`, `attacks.py`, `grading.py` | Development data, bounded mutations and independent outcome checks |
 | `src/effectshield/experiments/`, `analysis.py` | Execution, replay, evidence, summaries, protocol freezing, final analysis, ablations, latency, billing and the artifact manifest |
+| `src/effectshield/integrity/` | Opt-in integrity upgrades (signed readings and commands, device-side guard, truthful status); not part of the final study |
 | `src/effectshield/dashboard/` | Read-only Streamlit results dashboard over verified evidence |
 | `scenarios/development/`, `scenarios/pilot/`, `scenarios/test/` | Development corpora, the held-out pilot and the draft final manifest, separated by split |
 | `fixtures/evaluation/`, `configs/` | Reference traces, hand-assigned expectations, conditions and approved protocol settings |
@@ -86,6 +87,7 @@ The narrated demonstration (4:35) records this dashboard. The video is shared ou
 - [Evaluation commands and integration status](docs/evaluation_guide.md)
 - [Runtime interfaces](docs/interfaces.md), [mediator design](docs/mediator_design.md) and [evaluation records](docs/evaluation_interface.md)
 - [Full report (PDF)](docs/report/effectshield_report.pdf), [report summary](docs/research_report.md) and [artifact and reproduction guide](docs/artifact.md)
+- [Integrity upgrades after the study](docs/integrity_upgrades.md) (`python examples/integrity_demo.py`)
 - [Requirements](docs/requirements.md) and [project plan](docs/project_plan.md)
 - [Development and verification log](docs/development_log.md)
 - [Live baseline gate review record](artifacts/local/evaluation/live-baseline/review/README.md)
