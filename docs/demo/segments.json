@@ -5,7 +5,7 @@
   "segments": [
     {
       "id": "problem",
-      "page": "",
+      "page": "overview",
       "actions": [
         {
           "scroll_to": "Architecture",
@@ -16,13 +16,13 @@
     },
     {
       "id": "threat",
-      "page": "",
+      "page": "overview",
       "actions": [],
       "narration": "The attacker cannot touch the request, the device state, the clock or the sensor envelopes. The attacker can do three things: hide instructions in device messages, withhold a fresh sensor reading so an old one looks current, or replay an old authentic reading with its original envelope. So the mediator judges evidence by gateway time, event identifiers and use, and never trusts what the message text says."
     },
     {
       "id": "design",
-      "page": "",
+      "page": "overview",
       "actions": [
         {
           "scroll_to": "Study design",
