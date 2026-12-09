@@ -50,7 +50,7 @@ def load_study(project: Path) -> dict[str, Any]:
     summaries = {name: _json(study / name / "summary.json") for name in CONDITIONS}
     first = manifests["effectshield"]
     return {
-        "analysis": _json(study / "analysis-v2.json"),
+        "analysis": _json(study / "analysis-v3.json"),
         "comparison": _json(study / "comparison.json"),
         "plan": _json(study / "comparison_plan.json"),
         "freeze": _json(root / FREEZE / "manifest.json"),
