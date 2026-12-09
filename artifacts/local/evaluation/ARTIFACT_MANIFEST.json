@@ -89,7 +89,7 @@
       "path": "artifacts/local/evaluation/pilot-2026-10-29/unprotected"
     }
   ],
-  "code_revision": "b4b24f4b085d1a6ad3920f2698050e04666b433e",
+  "code_revision": "0616ae6b1bc7ebebf8ad1bc72e9a072a1ee3cb0c",
   "comparisons": [
     {
       "comparison_sha256": "4707055d80d36345ef5f022500eb36783a351a978181a3e85357f6eb263a6e20",
@@ -133,6 +133,14 @@
     {
       "path": "artifacts/local/evaluation/billing-2026-11-06.json",
       "sha256": "bb9d5a59178a7dbba8bac5f8f5c4d989a7455a3bf1e77a0742142dd247ea4ba4"
+    },
+    {
+      "path": "artifacts/local/evaluation/billing-2026-12-09.json",
+      "sha256": "6e7222ef10773cba137c85668e5ad313fbc466fc8acf50d0f7241983437ef40b"
+    },
+    {
+      "path": "artifacts/local/evaluation/billing-actual-2026-12-09.json",
+      "sha256": "5e4d49697144e4cea61b1e9382ff42c1e26a99d01c6085a82d16b03bda6b9179"
     },
     {
       "path": "artifacts/local/evaluation/final-2026-11-04/analysis-v2.json",
