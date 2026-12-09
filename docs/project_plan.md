@@ -190,7 +190,9 @@ Still open: the provider's billed amounts for LOG-04, which the contract require
 
 Ahmed's post-study integrity extension (`integrity-upgrades`, December 6) was reviewed and merged into `main`; it leaves the mediator, its policy and the frozen results unchanged. Simon reported on December 9 that Ahmed has signed off on the final report. The report now records the joint sign-off and adds per-condition model calls and tokens. The dashboard now shows run outcomes, outcomes after a block or repair, ratios, final-study usage by condition, and the extension. The artifact manifest was regenerated at the final revision. The full test suite, the evidence audits and the clean-environment regeneration were re-run on the merged code (see the [development log](development_log.md)).
 
-Remaining: record the presentation. The billed cost (LOG-04) stays an estimate until the provider's amounts are available.
+Remaining: record the presentation. The billed cost (LOG-04) was reconciled the same day; see below.
+
+The professor requires an 8–10-page IEEE-format report, submitted as a PDF together with its LaTeX source. On December 9 the report was converted to the IEEE conference template (`IEEEtran`, two columns, IEEE-style references from `references.bib`). The content is unchanged, and the paper is 8 pages including the contract appendix and references. The source to submit is `docs/report/effectshield_report.tex`, `docs/report/references.bib` and `docs/report/generated/results.tex`.
 
 ## Phase gates
 
@@ -259,3 +261,12 @@ The contract's fallback is **three devices, 12 tasks, one attack family, determi
 4. Review concrete changes and verification; both collaborators review security-sensitive changes. Commit reviewed work by component or requirement with accurate authorship and the applicable authorization.
 
 A behavior and its regression tests normally belong in the same coherent change. Baseline implementation, live gate evidence, final experiments and delivery acceptance remain distinct milestones.
+
+## Billing reconciliation and dashboard wording, December 9
+
+Ahmed supplied the provider's daily cost exports for the API key used in every live run. October 7 (rehearsal and gate) was billed USD 0.0197984 and October 29 (pilot) USD 0.0228088, both exactly the recorded estimate. November 4 (final study) was billed USD 0.183328 against USD 0.1828844 recorded, USD 0.0004 (0.24%) more, which a daily export cannot attribute. The total is USD 0.2259 billed against USD 0.2255 estimated, so LOG-04 is met. The dashboard and report present the billed amounts, the dashboard's wording now presents the project as Simon and Ahmed's joint work, and dates and status notices have been removed from the demonstration view.
+
+## Live demonstration, December 9
+
+Simon found that the dashboard presented results but did not show the system running. The dashboard now opens on a live demo. It runs any of the 24 tasks, clean or attacked, through the real agent, simulator, mediator and grader, with and without EffectShield side by side. It shows the pre-agent events, the attack, the model's answers, the mediator's verdicts, a pipeline-and-home sketch and the grader's verdict, with step-by-step playback. Recorded mode replays the model's exact final-study answers and reproduces all 335 valid study runs. Live mode calls the model with the frozen limits; one live check cost USD 0.0008 for two runs. The results pages and run explorer remain as supporting views.
+

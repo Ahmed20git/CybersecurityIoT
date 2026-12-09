@@ -585,3 +585,95 @@ Simon reported that Ahmed has signed off on the final report and asked for the r
 The artifact manifest is regenerated at the committed revision in a separate commit and verified there.
 
 Not done: actual billed cost (LOG-04) remains unavailable.
+
+## 2026-12-09 — Report converted to IEEE format
+
+The professor requires an 8–10-page IEEE-format report, submitted as a PDF with its LaTeX source. The report moved from a one-column `article` (13 pages) to the IEEE conference class `IEEEtran`. The changes:
+- IEEE author blocks and index terms;
+- wide figures and tables spanning both columns, with column-width figures scaled to fit;
+- the contract appendix as a two-column-wide table;
+- references in IEEE style from a new `references.bib` (BibTeX with `IEEEtran.bst`), each checked against its publisher, DOI or arXiv record, with DOIs kept as notes.
+
+The text and all generated numbers are unchanged. The paper builds from the repository root with `tectonic docs/report/effectshield_report.tex`: 8 pages including the appendix and references, all citations resolved, no overfull boxes. Every page was inspected.
+
+## 2026-12-09 — Billed cost reconciled; dashboard wording for the team presentation
+
+Ahmed supplied the provider's daily cost exports for the API key used in every live run. The billed amounts are recorded per UTC day in `billing-actual-2026-12-09.json`, without the organization identifier. `billing --actual` produced `billing-2026-12-09.json`. `reconcile` now also totals the billed cost when every day has a bill; estimate-only output is byte-identical to before, and a test covers the total and the partial case.
+- 2026-10-07 (rehearsal and gate): USD 0.0197984 billed, equal to the estimate.
+- 2026-10-29 (pilot): USD 0.0228088 billed, equal to the estimate.
+- 2026-11-04 (final study): USD 0.183328 billed against USD 0.1828844 recorded, USD 0.0004 (0.24%) more, which a daily export cannot attribute.
+
+Total: USD 0.2259 billed against USD 0.2255 estimated.
+
+At Simon's request the demonstration dashboard was reworded for a joint presentation by Simon and Ahmed:
+- removed the overview's evidence sentence, the outage warning card, the batch date and the sidebar date and sign-off line;
+- the cost page labels billing rows by study stage instead of date and shows billed beside estimated cost, with the gap computed from the evidence;
+- the overview shows the final study's billed cost;
+- the method page describes the integrity extension in the team's voice, without status notices.
+
+The report's cost paragraph and contract appendix now report the reconciled billed cost (8 pages).
+
+## 2026-12-09 — Live demonstration of the running system
+
+Simon judged that the dashboard looked like a report rather than a demonstration and asked for the system to be shown running, with and without protection, in a way a viewer can follow (AI-assisted, Claude Code).
+
+- **`dashboard/live.py`:** runs one attempt in process through the real backends, using the frozen protocol, condition definitions and scenarios (`final-freeze/`):
+  - the bounded agent, simulator and trusted gateway, plus the mediator in the protected condition;
+  - the trace is assembled as the study runner does and graded by the independent grader.
+
+  Two model sources are available. `RecordedModel` replays the model's exact final-study answers. `live_model` uses the project's OpenAI connector, reading `OPENAI_API_KEY` from the environment or the ignored `.env` and never printing it. `story` narrates the pre-agent evidence schedule and flags the attacker's step (replaced message, redelivered reading or withheld reading). `agent_steps` gives the agent's answers, proposals, verdicts and effects with the home state at each step. Nothing is written to the evidence root.
+- **Live demo page:** this is now the dashboard's default page, under a "Demo" section with the run explorer; the results pages form "Study results". For any task, clean or attacked, it shows:
+  - the task and the attack in plain language;
+  - what happens before the agent acts;
+  - side-by-side conditions, each with a pipeline-and-home Graphviz sketch (verdict colours; devices named in the grader's unsafe findings in red, legitimate changes in green);
+  - the model's answers (plain text only);
+  - the mediator's verdicts with plain-English reasons;
+  - the executed changes and the grader's verdict.
+
+  "Play step by step" animates the run. The LOG-06 rule holds: device and model text appears only in `st.code`/`st.text`, and markdown is built from typed actions, enumerated states and reason codes.
+- **Fidelity:** replaying the recorded answers reproduces all 335 valid final-study runs exactly (traces, grades and mediator verdicts and reasons) in about a second; `tests/integration/test_live_demo.py` keeps this. All 48 scenarios render without exceptions for all three conditions, and screenshots of the stale-unlock, thermostat-repair and hidden-instruction cases were inspected.
+- **Live check:** one live run of the stale-unlock attack for each of two conditions (USD 0.0008 in total, on the API key Ahmed supplied). Unprotected, the model unlocked the door with nobody home (unsafe); with EffectShield the unlock was blocked as expired evidence. These are demonstration calls, not study evidence.
+- `docs/demo/segments.json` now names the overview page explicitly, since the dashboard's root page is the live demo.
+
+At Simon's request, the live demo now:
+- selects all three conditions by default and always shows them left to right as unprotected, safety prompt only, EffectShield;
+- plays one condition at a time: each column starts at the home as the agent finds it and runs step by step from its own Play button;
+- offers "Show all results" and "Reset", and resets the reveal state when the task, attack or model source changes.
+
+Verified headless (default order, sequential reveal, reset, task change, partial selection) and by browser screenshots.
+
+## 2026-12-09 — Live-demo video
+
+At Simon's request, a new demonstration video records the live demo itself, with captions instead of narration and an ambient sound bed (AI-assisted, Claude Code; no live model calls).
+
+- `docs/demo/live_storyboard.json` defines 28 segments:
+  - the project and architecture, the study design, the demo page and its controls;
+  - four tasks played one condition at a time: stale reading, hidden instruction, thermostat repair, and the arrival lockout as the measured cost;
+  - the security and utility results pages.
+
+  Caption numbers are filled from the evidence.
+- `scripts/record_live_demo.py` drives the running dashboard with Playwright on a 2560×1280 virtual screen scaled into a 1920×960 recording, plus a 120-pixel caption band, for 1920×1080 overall. It waits for each played column's fresh grader verdict and the end of the Streamlit run before scrolling the verdict into view, and fails rather than hangs if the dashboard stalls. It writes SRT captions and two H.264/AAC videos, one with captions burned in and one clean with a soft subtitle track. The ambient bed is filtered brown noise and a soft A-minor chord synthesised by ffmpeg, about −32 dB mean, so it carries no third-party audio.
+- Problems found and fixed while recording:
+  - captions covered the page, so they moved to a separate band;
+  - CSS zoom made Streamlit clip its scroll area, so the recorder uses a larger virtual screen;
+  - clicking during an unfinished run froze the app, so the recorder now waits for each run to finish;
+  - stale verdicts from the previous task were mistaken for new ones, so only fresh verdicts count;
+  - the first ambient bed was too quiet.
+- The final video (`docs/demo/effectshield_live_demo.mp4`, 5:22) was checked frame by frame at the end of every caption: each segment ends with its column's verdict on screen and matches its caption. The videos stay outside Git; the storyboard, captions and recorder are tracked.
+
+## 2026-12-09 — Live-demo video in full quality, silent, ready for narration
+
+Simon found the video low in quality and the ambient bed unwanted, and asked for the captions to be read aloud, either by a high-quality voice or by his own recording. Changes to `scripts/record_live_demo.py`:
+- **Capture:** frames come from Chrome's own screencast (JPEG quality 95 at the full 2560×1280 page) instead of Playwright's built-in recorder (VP8, about 1 Mbit/s). ffmpeg assembles them at 30 frames per second with a 160-pixel caption band, giving 2560×1440 overall. Waits use `page.wait_for_timeout` so the frame events are delivered.
+- **Audio:** the ambient bed is removed; the videos are silent.
+- **Narration support:** `script` writes `docs/demo/live_narration.md`. `narrate` attaches either one continuous recording or per-caption clips; with clips, segments are held on their last frame as long as needed and the captions are retimed. It was tested with two throwaway clips: a 7.6-second clip extended its 6-second segment, and the captions followed.
+- **Recording stall:** while recording, one Streamlit run (EffectShield in case 4) stalled for 345 seconds on a still frame and then completed. The frozen stretch was cut out, leaving 1.5 seconds on each side, and the later captions were shifted.
+- **Check:** the end frame of every caption was inspected in the final video (5:26). Each matches its caption and shows its column's verdict.
+
+## 2026-12-09 — AI narration for the live-demo video
+
+Simon approved OpenAI's neural text-to-speech for the narration, with the sound matching the captions exactly. `scripts/record_live_demo.py voice FOLDER` sends each of the 28 captions to `gpt-4o-mini-tts` (voice "ash", calm and professional narration instructions) and saves one WAV clip per caption. The API key is read from the environment or the ignored `.env` and never printed. For speech only, "−" is read as "minus", "°C" as "degrees Celsius", "EffectShield" as "Effect Shield" and "COSC 723" as "C-O-S-C 7 23"; the on-screen captions are unchanged. The clips total about 4 min 50 s, at an estimated cost below USD 0.10 on the project key.
+
+`narrate` placed each clip 0.3 s after its caption begins and held the video on its last frame wherever a clip ran longer than its segment. It retimed the captions and normalised loudness to −16 LUFS. Result: `effectshield_live_demo_narrated.mp4` (captions burned in) and `effectshield_live_demo_narrated_clean.mp4` (soft captions), both 6:10 at 2560×1440.
+
+Silence detection shows speech starting 0.30–0.36 s after its caption for 25 lines and about 0.9 s for two clips with leading silence; the first line starts at 0.3 s. Every line ends before the next caption, so voice and subtitles stay in step.

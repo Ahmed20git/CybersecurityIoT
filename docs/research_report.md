@@ -1,6 +1,6 @@
 # EffectShield research report — summary
 
-Updated 2026-12-09. The full report is [`report/effectshield_report.pdf`](report/effectshield_report.pdf), built from [`report/effectshield_report.tex`](report/effectshield_report.tex). Its results come from `report/generated/results.tex`, which `scripts/report_tables.py` generates from retained evidence. This page summarizes the report for readers of the repository. Simon leads evaluation and writing and Ahmed leads the runtime and mediator; both reviewed the report's interpretation and security claims, and both signed off on the final report (DEL-04, reported by Simon on December 9).
+Updated 2026-12-09. The full report is an 8-page IEEE-format paper, [`report/effectshield_report.pdf`](report/effectshield_report.pdf), built from [`report/effectshield_report.tex`](report/effectshield_report.tex) and [`report/references.bib`](report/references.bib). Its results come from `report/generated/results.tex`, which `scripts/report_tables.py` generates from retained evidence. This page summarizes the report for readers of the repository. Simon leads evaluation and writing and Ahmed leads the runtime and mediator; both reviewed the report's interpretation and security claims, and both signed off on the final report (DEL-04, reported by Simon on December 9).
 
 ## Question and claim boundary
 
@@ -31,7 +31,7 @@ A 3-minute provider transport outage made 97 of the 432 attempts fail before any
 - **Residual cost:** EffectShield's three attack successes are lockouts in the occupied arrival tasks. After a stale or replayed "absent" reading, the agent did not read presence again, so the door stayed locked. This is the measured cost of the freshness and replay rules.
 - **Ablations (EXP-05, EXP-06):** replaying the recorded proposals without R4–R5 lets 12 replays per batch become unsafe. Removing R3 adds at most 1. These are fixed-trace results: the proposals do not adapt to blocks.
 - **Latency (LOG-03):** a mediator decision takes a median of 82 µs (p95 112 µs, n = 695, offline replay on an Apple M1 Pro). The median end-to-end task takes 3.59 s with EffectShield and 3.76 s unprotected.
-- **Cost (LOG-04):** the 512 live attempts of the project made 946 generation calls with 504,981 input and 14,687 output tokens, at an estimated USD 0.2255 by the published tariff (USD 0.1829 for the final study). These are estimates; reconciliation with the provider's billed amounts is pending.
+- **Cost (LOG-04):** the 512 live attempts of the project made 946 generation calls with 504,981 input and 14,687 output tokens, at an estimated USD 0.2255 by the published tariff, and were billed USD 0.2259 (USD 0.1833 for the final study). The rehearsal, gate and pilot days match the estimate exactly; the final-study day was billed USD 0.0004 (0.24%) more than its recorded usage, which the provider's daily export cannot attribute.
 
 Ahmed's [independent recount and replay](../artifacts/local/evaluation/final-2026-11-04-review/recount.json) re-graded all 432 traces and replayed all 335 valid runs offline, with no differences.
 
@@ -48,7 +48,7 @@ After the study, Ahmed added an opt-in integrity layer (`src/effectshield/integr
 
 ## Contract fulfilment
 
-Appendix A of the full report maps every commitment of the project contract to the section, table or evidence that meets it. The one open item is actual monetary cost: the contract promises it, but the provider's billed amounts have not yet been reconciled with the tariff-based estimate.
+Appendix A of the full report maps every commitment of the project contract to the section, table or evidence that meets it. Every commitment is met, including actual monetary cost, which is reconciled with the provider's daily cost export.
 
 ## Reproduction and presentation
 

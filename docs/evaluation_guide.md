@@ -183,14 +183,14 @@ The analysis (schema `effectshield-analysis/v3`) adds the STA-06 decision confus
 ```sh
 python3 scripts/evaluate.py analyze artifacts/local/evaluation/final-2026-11-04 --output artifacts/local/evaluation/final-2026-11-04/analysis-v3.json
 python3 scripts/evaluate.py latency artifacts/local/evaluation/final-2026-11-04 --output artifacts/local/evaluation/final-2026-11-04-latency.json
-python3 scripts/evaluate.py billing --output artifacts/local/evaluation/billing-2026-11-06.json [--actual BILLED_USD_BY_UTC_DAY.json]
+python3 scripts/evaluate.py billing --output artifacts/local/evaluation/billing-2026-12-09.json --actual artifacts/local/evaluation/billing-actual-2026-12-09.json
 python3 scripts/evaluate.py artifact-manifest --output artifacts/local/evaluation/ARTIFACT_MANIFEST.json
 python3 scripts/evaluate.py verify-artifact artifacts/local/evaluation/ARTIFACT_MANIFEST.json
 ```
 
 `latency` (LOG-03) replays every valid protected run offline through the full mediator and times each `Mediator.decide` call with a monotonic nanosecond clock (`perf_counter_ns`), five times per run. It reports the distribution with its sample count and runtime context. It also checks every replayed verdict against the retained `decisions.json`, and summarizes the recorded end-to-end task latency of every valid run separately. `billing` (LOG-04) totals attempts, generation calls, token categories, incomplete accounting and estimated cost per bundle and per UTC day, and labels the pricing basis. Estimated and actual amounts stay separate: without `--actual`, the status is "actual billing unavailable". `artifact-manifest` (LOG-05, LOG-07) checksums every retained bundle, comparison, freeze and report, and `verify-artifact` recomputes all of them and re-runs every audit.
 
-The report's numbers are macros in `docs/report/generated/results.tex`, written by `python3 scripts/report_tables.py`. The read-only dashboard is `src/effectshield/dashboard/`; its LOG-06 test checks that no evidence-derived text reaches a markup-rendering call. The [artifact guide](artifact.md) has the reproduction steps, the dashboard and demonstration commands, and the reproduction limits.
+The report's numbers are macros in `docs/report/generated/results.tex`, written by `python3 scripts/report_tables.py`. The dashboard is `src/effectshield/dashboard/`. Its live demo (`live.py`) drives the real backends in process with the frozen protocol, conditions and scenarios, and a test checks that replaying the recorded model answers reproduces every valid final-study trace, grade and mediator decision. Its LOG-06 test checks that no evidence-derived text reaches a markup-rendering call. The [artifact guide](artifact.md) has the reproduction steps, the dashboard and demonstration commands, and the reproduction limits.
 
 ## Rehearsal and live integration
 
