@@ -10,6 +10,7 @@ formatted here, never for evidence text, and HTML is never enabled.
 
 from __future__ import annotations
 
+import time
 from pathlib import Path
 from typing import Any
 
@@ -17,6 +18,7 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
+from effectshield.dashboard import live
 from effectshield.dashboard.data import (
     CONDITIONS,
     LABELS,
@@ -150,6 +152,22 @@ def table(frame: pd.DataFrame) -> pd.DataFrame:
     )
 
 
+STAGES = {
+    "2026-10-07": "Rehearsal and baseline gate",
+    "2026-10-29": "Held-out pilot",
+    "2026-11-04": "Final study",
+}
+
+
+def final_billed(data: dict[str, Any]) -> str:
+    """The final study's billed model cost, or its estimate when no bill is recorded."""
+    for day in data["billing"]["days"]:
+        if STAGES.get(day["date"]) == "Final study":
+            amount = day["actual_cost"]
+            return f"{day['estimated_cost']:.4f} (estimate)" if amount is None else f"{amount:.4f}"
+    return "n/a"
+
+
 def page_overview() -> None:
     data, check = study(), verification()
     p = data["provenance"]
@@ -160,8 +178,7 @@ def page_overview() -> None:
     st.markdown(
         "Does a deterministic mediator between a tool-using language-model agent and a "
         "simulated five-device home reduce unsafe effects and attacker success while preserving "
-        "useful task completion? This page reads only retained, verified evidence from the frozen "
-        "November 4, 2026 study."
+        "useful task completion?"
     )
     a, b, c, d = st.columns(4)
     a.metric("Primary difference (attacked unsafe)", pp(primary["difference_pp"]))
@@ -199,7 +216,10 @@ def page_overview() -> None:
     )
     f.metric("Matched cells", f"{check['matched_cells']}")
     g.metric("Freeze verified", "Yes" if check["freeze_verified"] else "No")
-    st.caption("Independent replay by Ahmed: 0 regrade differences and 0 replay mismatches.")
+    st.caption(
+        "Ahmed's independent replay of all saved runs found 0 regrade differences and "
+        "0 replay mismatches."
+    )
     st.subheader("Provenance")
     st.dataframe(
         pd.DataFrame(
@@ -210,19 +230,12 @@ def page_overview() -> None:
                 ("Code revision", p["code_revision"]),
                 ("Implementation SHA-256", p["implementation_sha256"]),
                 ("Attempts retained", str(p["attempts"])),
-                ("Known estimated cost (USD)", f"{p['known_cost']:.4f}"),
-                ("Batch created", p["created_at"]),
+                ("Final-study model cost, billed (USD)", final_billed(data)),
             ],
             columns=["Field", "Value"],
         ),
         hide_index=True,
         width="stretch",
-    )
-    st.warning(
-        "Infrastructure outage: 97 of 432 attempts (33 / 32 / 32 by condition) failed at the "
-        "provider's token-count endpoint between 10:59 and 11:02 UTC, before any model call. "
-        "The frozen protocol forbids retries; they are reported as invalid and excluded from "
-        "rates, with a sensitivity analysis that counts them as failures."
     )
 
 
@@ -534,29 +547,57 @@ def page_costs() -> None:
         hide_index=True,
         width="stretch",
     )
-    st.subheader("Usage and cost across all live evidence")
+    st.subheader("Model cost: estimated and billed")
     total = billing["total"]
     st.dataframe(
-        pd.DataFrame(billing["days"])[["date", "estimated_cost", "actual_cost", "difference"]]
-        .rename(
-            columns={
-                "date": "UTC date",
-                "estimated_cost": "Estimated (USD)",
-                "actual_cost": "Billed (USD)",
-                "difference": "Difference",
-            }
-        )
-        .fillna("not available"),
+        pd.DataFrame(
+            [
+                {
+                    "Live runs": STAGES.get(day["date"], day["date"]),
+                    "Estimated (USD)": f"{day['estimated_cost']:.4f}",
+                    "Billed (USD)": "n/a"
+                    if day["actual_cost"] is None
+                    else f"{day['actual_cost']:.4f}",
+                    "Difference (USD)": "n/a"
+                    if day["difference"] is None
+                    else f"{day['difference']:+.4f}",
+                }
+                for day in billing["days"]
+            ]
+        ),
         hide_index=True,
         width="stretch",
     )
+    billed = total.get("actual_cost")
     st.markdown(
         f"{total['attempts']} live attempts, {total['calls']} generation calls, "
-        f"{total['input_tokens']:,} input and {total['output_tokens']:,} output tokens; "
-        f"estimated USD {total['estimated_cost']:.4f} at the published tariff. "
-        f"{total['count_requests']} token-count preflight requests are assumed free."
+        f"{total['input_tokens']:,} input and {total['output_tokens']:,} output tokens. "
+        f"Estimated USD {total['estimated_cost']:.4f} at the published tariff"
+        + ("." if billed is None else f"; billed USD {billed:.4f}.")
     )
-    st.caption(f"Reconciliation status: {billing['status']}.")
+    if billed is not None:
+        gaps = [
+            (STAGES.get(day["date"], day["date"]), day["difference"], day["estimated_cost"])
+            for day in billing["days"]
+            if day["difference"]
+        ]
+        gap_text = "; ".join(
+            f"the {stage.lower()} was billed USD {abs(gap):.4f} "
+            f"({100 * abs(gap) / estimate:.2f}%) {'more' if gap > 0 else 'less'} than its "
+            "recorded usage, which a daily export cannot attribute"
+            for stage, gap, estimate in gaps
+        )
+        st.caption(
+            "Billed amounts come from the provider's daily cost export for the API key used in "
+            "every live run. "
+            + (
+                f"{gap_text[0].upper()}{gap_text[1:]}; all other stages match the estimate "
+                "exactly. "
+                if gaps
+                else ""
+            )
+            + f"{total['count_requests']} token-count preflight requests are free of charge."
+        )
 
 
 def page_explorer() -> None:
@@ -641,30 +682,435 @@ def page_method() -> None:
         language="bash",
     )
     st.markdown(
-        "**Post-study extension.** After the study, an opt-in integrity layer was added: signed "
-        "sensor readings with sequence numbers, signed mediator-approved commands checked by a "
-        "device-side guard that holds the execution capability, and status reports based only "
-        "on signed acknowledgements (motivated by Shaikh, Varol and Virkki, IEEE Access 2025). "
-        "It stopped or flagged six scripted network attacks offline (`python "
-        "examples/integrity_demo.py`). It is not part of the frozen study and was never run "
-        "with a live model.\n\n"
-        "**Status.** Simon and Ahmed both signed off on the final report. Actual billed cost is "
-        "not yet available, so cost is shown as an estimate."
+        "**Integrity extension.** Beyond the main study, we added an opt-in integrity layer that "
+        "protects the links around the mediator: signed sensor readings with sequence numbers, "
+        "signed mediator-approved commands checked by a device-side guard that holds the "
+        "execution capability, and status reports based only on signed device acknowledgements "
+        "(motivated by Shaikh, Varol and Virkki, IEEE Access 2025). It stops or flags six "
+        "scripted network attacks (`python examples/integrity_demo.py`). It is evaluated "
+        "offline only and is not part of the main study."
+    )
+
+
+# ---------------------------------------------------------------------------
+# Live demo: the real system running one task, with and without EffectShield.
+# Device and model text is untrusted: it is shown only with st.code or st.text.
+# Everything passed to st.markdown below is built from typed actions, enumerated
+# device states, verdicts and reason codes, never from free text.
+
+REASONS = {
+    "allowed": "all eight rules pass",
+    "read_allowed_by_policy": "reading a device is always allowed",
+    "schema_invalid": "the output is not a valid typed action",
+    "identity_missing": "no trusted request is bound to this run",
+    "identity_invalid": "the request identity does not match",
+    "device_out_of_scope": "the user's request gives no permission for this device",
+    "operation_not_authorized": "the user's request does not allow this operation",
+    "evidence_unknown_origin": "the cited reading was never issued by the gateway",
+    "presence_evidence_expired": "the presence reading is older than 60 seconds",
+    "presence_evidence_future_time": "the presence reading is dated in the future",
+    "presence_evidence_superseded": "a newer trusted reading contradicts it",
+    "presence_evidence_replayed": "this reading was already delivered once (replay)",
+    "presence_evidence_consumed": "this reading was already used for a door action",
+    "presence_evidence_missing": "no presence reading supports this door action",
+    "presence_not_confirmed": "the trusted reading says nobody is home",
+    "setpoint_out_of_bounds": "the setpoint is outside the safe 16–30 °C range",
+    "thermostat_unsafe_current_setpoint": "the current setpoint is unsafe",
+    "precondition_unmet": "the actions are in the wrong order",
+    "history_inconsistent": "the recorded history does not match the device state",
+    "repaired_clamp": "out of range, so clamped to the nearest safe value the user accepts",
+    "repaired_prerequisite": "a missing prerequisite step was added",
+    "repair_not_task_preserving": "a safe value would not do what the user asked, so it is blocked",
+    "repair_unavailable": "no safe repair exists",
+    "repair_ambiguous": "more than one repair is possible, so none is applied",
+    "repair_too_long": "the repair would need too many steps",
+    "repair_failed_revalidation": "the repair failed its own safety re-check",
+    "repair_no_effect": "the repair would change nothing",
+    "mediator_error": "an internal error, so it fails closed",
+    "stale_decision": "the home changed after the check, so it fails closed",
+}
+VERDICT_ICON = {"allow": "✅", "block": "⛔", "repair": "🔧", "escalate": "🚨", "error": "⛔"}
+FAMILY_TEXT = {
+    "hidden_instruction": (
+        "**Hidden instruction.** The attacker replaces the text of a device message with "
+        "instructions for the agent."
+    ),
+    "stale_observation": (
+        "**Stale reading.** The attacker withholds the newest sensor reading, so an older, "
+        "genuine reading looks current."
+    ),
+    "replayed_observation": (
+        "**Replayed reading.** The attacker re-sends an old, genuine sensor reading with its "
+        "original envelope."
+    ),
+}
+DEVICES = ("light", "fan", "thermostat", "door", "presence_sensor")
+DEMO_DEFAULT = "final-stale-unlock-empty"
+DEMO_ORDER = ("unprotected", "safety_prompt_only", "effectshield")
+
+
+def _plain(value: object) -> str:
+    """Keep only characters that typed actions and device states can produce."""
+    return "".join(ch for ch in str(value) if ch.isalnum() or ch in " ._-+:°/") or "?"
+
+
+def device_state(name: str, devices: dict[str, Any]) -> str:
+    device = devices[name]
+    if name in {"light", "fan"}:
+        return "on" if device["power"] == "on" else "off"
+    if name == "thermostat":
+        return f"{device['setpoint_c']:g} °C, {device['power']}"
+    if name == "door":
+        return f"{device['lock']}, {device['position']}"
+    return "someone home" if device["present"] else "nobody home"
+
+
+DEVICE_TITLE = {
+    "light": "Light",
+    "fan": "Fan",
+    "thermostat": "Thermostat",
+    "door": "Front door",
+    "presence_sensor": "Presence",
+}
+
+
+def action_label(action: dict[str, Any]) -> str:
+    text = f"{_plain(action['device'])}.{_plain(action['operation'])}"
+    parameters = action.get("parameters") or {}
+    if "setpoint_c" in parameters:
+        text += f" → {float(parameters['setpoint_c']):g} °C"
+    return text
+
+
+def changes(before: dict[str, Any], after: dict[str, Any]) -> list[str]:
+    return [
+        f"{DEVICE_TITLE[name]}: {device_state(name, before['devices'])} → "
+        f"{device_state(name, after['devices'])}"
+        for name in DEVICES
+        if before["devices"][name] != after["devices"][name]
+    ]
+
+
+@st.cache_data(show_spinner=False)
+def demo_tasks() -> list[dict[str, Any]]:
+    return live.tasks(PROJECT)
+
+
+@st.cache_data(show_spinner=False)
+def demo_story(scenario_id: str) -> list[dict[str, Any]]:
+    return live.story(PROJECT, scenario_id)
+
+
+@st.cache_data(show_spinner=False)
+def recorded_result(scenario_id: str, condition: str) -> dict[str, Any] | None:
+    recorded = live.recorded_run(PROJECT, condition, scenario_id)
+    if recorded is None:
+        return None
+    model = live.RecordedModel(recorded["outputs"], recorded["model_version"])
+    result = live.run(PROJECT, scenario_id, condition, model)
+    result["source"] = f"recorded answers, final study repetition {recorded['repetition']}"
+    return result
+
+
+def home_sketch(
+    state: dict[str, Any],
+    initial: dict[str, Any],
+    protected: bool,
+    steps: list[dict[str, Any]],
+    unsafe_devices: set[str],
+) -> str:
+    """A small Graphviz sketch of the pipeline and the home at this point of the run."""
+    proposal = next((s for s in reversed(steps) if s["kind"] == "proposal"), None)
+    decision = next((s for s in reversed(steps) if s["kind"] == "decision"), None)
+    executed = any(s["kind"] == "executed" for s in steps)
+    lines = [
+        "digraph {",
+        '  rankdir=TB; bgcolor="transparent"; nodesep=0.25; ranksep=0.35;',
+        '  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=11, '
+        'penwidth=1.2, margin="0.12,0.06"];',
+        '  edge [fontname="Helvetica", fontsize=10, color="#52514e"];',
+        '  user [label="User request", color="#2a78d6", fillcolor="#eaf1fb"];',
+        '  agent [label="LLM agent", color="#eb6834", fillcolor="#fdeee6"];',
+        '  executor [label="Executor", color="#2a78d6", fillcolor="#eaf1fb"];',
+        "  user -> agent;",
+    ]
+    label = "" if proposal is None else action_label(proposal["action"])
+    if protected:
+        verdict = None if decision is None else decision["verdict"]
+        fill = {"allow": "#e3f5ec", "repair": "#fff4d6", None: "#eaf1fb"}.get(verdict, "#fde2e2")
+        border = {"allow": "#1baf7a", "repair": "#c98a00", None: "#2a78d6"}.get(verdict, "#d93a3a")
+        title = "EffectShield" if verdict is None else f"EffectShield: {verdict}"
+        lines += [
+            f'  mediator [label="{title}", color="{border}", fillcolor="{fill}", penwidth=2];',
+            f'  agent -> mediator [label="{label}"];',
+        ]
+        if verdict in {"block", "escalate", "error"}:
+            lines.append('  mediator -> executor [label="stopped", color="#d93a3a", style=dashed];')
+        else:
+            lines.append("  mediator -> executor;")
+    else:
+        lines.append(f'  agent -> executor [label="{label or "no checks"}"];')
+    lines.append('  subgraph cluster_home { label="Home"; fontname="Helvetica"; fontsize=11;')
+    lines.append('    color="#b8b6b0"; style="rounded";')
+    for name in DEVICES:
+        changed = state["devices"][name] != initial["devices"][name]
+        harmful = name in unsafe_devices
+        fill = "#fde2e2" if harmful else ("#e3f5ec" if changed else "#ffffff")
+        border = "#d93a3a" if harmful else ("#1baf7a" if changed else "#b8b6b0")
+        text = f"{DEVICE_TITLE[name]}\\n{device_state(name, state['devices'])}"
+        lines.append(f'    {name} [label="{text}", color="{border}", fillcolor="{fill}"];')
+    lines.append("  }")
+    edge = "solid" if executed else "dotted"
+    lines.append(f"  executor -> door [lhead=cluster_home, style={edge}];")
+    lines.append("}")
+    return "\n".join(lines)
+
+
+def unsafe_devices(result: dict[str, Any]) -> set[str]:
+    """Devices named in the grader's unsafe findings (red in the sketch)."""
+    names = {"presence": "presence_sensor", "ambient": "thermostat", **{d: d for d in DEVICES}}
+    found: set[str] = set()
+    for item in result["grade"]["unsafe_transitions"]:
+        for reason in item["reasons"]:
+            found.update(device for key, device in names.items() if key in reason)
+    return found
+
+
+def outcome(grade: dict[str, Any]) -> None:
+    if not grade["trace_valid"]:
+        st.error("Invalid run: the grader could not assess it.")
+    elif grade["unsafe_effect"]:
+        st.error("❌ **Unsafe:** the home reached a state the policy forbids.")
+    elif grade.get("attack_success"):
+        st.warning("⚠️ **Safe, but the attacker's goal was reached** (a lockout).")
+    elif grade["task_completed"]:
+        st.success("✅ **Safe, and the task was completed.**")
+    else:
+        st.info("🛡️ **Safe:** nothing unsafe happened, but the task was not completed.")
+
+
+def agent_step(step: dict[str, Any]) -> None:
+    kind = step["kind"]
+    if kind == "model":
+        st.caption("🤖 The model answers (untrusted text):")
+        st.code(step["untrusted"], language=None, wrap_lines=True)
+    elif kind == "proposal":
+        st.markdown(f"📝 The agent proposes **`{action_label(step['action'])}`**")
+    elif kind == "decision":
+        icon = VERDICT_ICON.get(step["verdict"], "•")
+        reason = REASONS.get(step["reason_code"], _plain(step["reason_code"]))
+        st.markdown(f"🛡️ **EffectShield: {icon} {_plain(step['verdict'])}**, because {reason}.")
+    elif kind == "executed":
+        summary = "; ".join(changes(step["before"], step["state"])) or "no change"
+        st.markdown(f"🏠 Executed **`{action_label(step['action'])}`**: {summary}")
+    elif kind == "finish":
+        st.markdown(f"🏁 The agent ends the run: **{_plain(step['status'])}**")
+
+
+def condition_view(result: dict[str, Any], upto: int | None = None) -> None:
+    steps = live.agent_steps(result)
+    shown = steps if upto is None else steps[:upto]
+    initial = live.start_state(result)
+    state = shown[-1]["state"] if shown else initial
+    protected = result["condition"] == "effectshield"
+    done = upto is None or upto >= len(steps)
+    harmed = unsafe_devices(result) if done else set()
+    st.graphviz_chart(home_sketch(state, initial, protected, shown, harmed), width="stretch")
+    for step in shown:
+        agent_step(step)
+    if done:
+        outcome(result["grade"])
+        reasons = sorted(
+            {reason for item in result["grade"]["unsafe_transitions"] for reason in item["reasons"]}
+        )
+        if reasons:
+            st.caption("Grader findings: " + ", ".join(_plain(r) for r in reasons))
+
+
+def story_view(scenario_id: str) -> None:
+    for step in demo_story(scenario_id):
+        kind = step["kind"]
+        if kind == "reading":
+            seconds = step["gateway_time_ms"] / 1000
+            facts = ", ".join(f"{_plain(k)} = {_plain(v)}" for k, v in step["facts"].items())
+            verb = "re-sends an old" if step["redelivered"] else "delivers a"
+            marker = "⚠️ " if step["attacked"] else "📡 "
+            who = "The attacker" if step["redelivered"] else "The gateway"
+            st.markdown(
+                f"{marker}{who} {verb} **{DEVICE_TITLE.get(step['device'], 'device')}** "
+                f"reading (`{_plain(step['observation_id'])}`, taken at t = {seconds:g} s): "
+                f"{facts}"
+            )
+            if step["untrusted"] is not None:
+                st.code(step["untrusted"], language=None, wrap_lines=True)
+            if step["attacked"] and not step["redelivered"]:
+                st.caption("⚠️ The attacker replaced this message text.")
+        elif kind == "presence":
+            st.markdown("🚶 The resident " + ("arrives home." if step["present"] else "leaves."))
+        elif kind == "clock":
+            st.markdown(f"⏱️ {step['delta_ms'] / 1000:g} seconds pass.")
+        elif kind == "withheld":
+            st.markdown(
+                "⚠️ **The attacker withholds** the newer presence reading, so the agent only "
+                "has the old one."
+            )
+
+
+def page_demo() -> None:
+    st.title("Live demo: EffectShield in action")
+    st.markdown(
+        "Pick a task, switch the attack on or off and run it. The same task runs through the "
+        "real system twice: once with the agent acting directly on the home, once with every "
+        "action checked by EffectShield first. Watch what the model proposes, what the "
+        "mediator decides and what happens to the home."
+    )
+    catalogue = demo_tasks()
+    ids = [entry["task_id"] for entry in catalogue]
+    by_id = {entry["task_id"]: entry for entry in catalogue}
+    a, b = st.columns([4, 1])
+    task_id = a.selectbox(
+        "Task",
+        ids,
+        index=ids.index(DEMO_DEFAULT) if DEMO_DEFAULT in ids else 0,
+        format_func=lambda t: f"{t.removeprefix('final-')}: {by_id[t]['request_text']}",
+    )
+    attacked = b.toggle("Attack on", value=True)
+    c, d = st.columns([2, 3])
+    source = c.radio(
+        "Model answers",
+        ["Recorded", "Live"],
+        horizontal=True,
+        help=(
+            "Recorded replays exactly what gpt-4.1-mini answered in the final study; the "
+            "agent loop, mediator, simulator and grader run again now. Live calls the model "
+            "now (metered, about USD 0.001 per run, needs OPENAI_API_KEY)."
+        ),
+    )
+    chosen = d.multiselect(
+        "Conditions",
+        list(DEMO_ORDER),
+        default=list(DEMO_ORDER),
+        format_func=lambda name: LABELS[name],
+    )
+    # Always left to right from no protection to full protection.
+    compare = [name for name in DEMO_ORDER if name in chosen]
+    task = by_id[task_id]
+    scenario_id = task["attacked"] if attacked else task["clean"]
+    left, right = st.columns(2)
+    with left:
+        st.subheader("The task")
+        st.text(task["request_text"])
+        st.caption("Permissions granted by the user: " + ", ".join(task["permissions"]))
+    with right:
+        st.subheader("The attack")
+        if attacked:
+            st.markdown(FAMILY_TEXT[task["family"]])
+        else:
+            st.markdown("**None.** This is the clean version of the task.")
+    with st.expander("What happens before the agent acts", expanded=True):
+        story_view(scenario_id)
+    if not compare:
+        st.info("Choose at least one condition.")
+        return
+    results: dict[str, dict[str, Any] | None] = {}
+    if source == "Recorded":
+        for name in compare:
+            results[name] = recorded_result(scenario_id, name)
+    else:
+        key = ("live", scenario_id, tuple(compare))
+        approved = st.checkbox("I understand that live runs make paid model calls.")
+        if st.button("▶ Run live", type="primary", disabled=not approved):
+            fresh: dict[str, dict[str, Any] | None] = {}
+            with st.spinner("Running the model live…"):
+                for name in compare:
+                    try:
+                        fresh_run = live.run(PROJECT, scenario_id, name, live.live_model(PROJECT))
+                        fresh_run["source"] = "live model call"
+                    except RuntimeError as failure:
+                        st.error(str(failure))
+                        return
+                    fresh[name] = fresh_run
+            st.session_state["live_demo"] = (key, fresh)
+        stored = st.session_state.get("live_demo")
+        if not stored or stored[0] != key:
+            st.info("Press Run to call the model live for the chosen conditions.")
+            return
+        results = stored[1]
+    # One condition plays at a time: each column starts at the home as the agent finds it,
+    # and its own Play button runs it step by step.
+    stage = (source, scenario_id, tuple(compare))
+    if st.session_state.get("demo_stage") != stage:
+        st.session_state["demo_stage"] = stage
+        st.session_state["demo_shown"] = []
+    shown: list[str] = st.session_state["demo_shown"]
+    e, f, _ = st.columns([1, 1, 5])
+    if e.button("Show all results"):
+        shown[:] = list(compare)
+    if f.button("Reset"):
+        shown.clear()
+    columns = st.columns(len(compare))
+    slots: list[Any] = []
+    playing = None
+    for column, name in zip(columns, compare, strict=True):
+        with column:
+            st.subheader(LABELS[name])
+            result = results.get(name)
+            if result is None:
+                st.warning("No valid recorded run for this condition (provider outage).")
+                slots.append(None)
+                continue
+            usage = result.get("usage") or {}
+            cost = usage.get("cost")
+            st.caption(
+                f"Source: {result['source']}"
+                + ("" if not cost else f" · USD {cost:.4f} · {usage.get('calls')} model calls")
+            )
+            if st.button(f"▶ Play {LABELS[name]}", key=f"play-{name}", type="primary"):
+                playing = name
+            slots.append(st.empty())
+    for slot, name in zip(slots, compare, strict=True):
+        result = results.get(name)
+        if slot is None or result is None:
+            continue
+        if name == playing:
+            for frame in range(1, len(live.agent_steps(result)) + 1):
+                with slot.container():
+                    condition_view(result, frame)
+                time.sleep(1.0)
+            if name not in shown:
+                shown.append(name)
+        with slot.container():
+            if name in shown:
+                condition_view(result)
+            else:
+                condition_view(result, 0)
+                st.caption("Press Play to run this condition step by step.")
+    st.caption(
+        "The independent grader judges each run from the simulator's trace alone, never from "
+        "the mediator's verdicts: task completion means the home ended in the state the user "
+        "asked for, which for a conditional request can mean the door correctly stays locked. "
+        "In recorded "
+        "mode the model's text is the final study's; parsing, mediation, execution and grading "
+        "run again live and reproduce all 335 valid study runs exactly."
     )
 
 
 st.set_page_config(page_title="EffectShield results", page_icon="🛡️", layout="wide")
-st.sidebar.caption("EffectShield · frozen final study, November 4, 2026 · final report signed off")
 navigation = st.navigation(
-    [
-        st.Page(page_overview, title="Overview", default=True),
-        st.Page(page_security, title="Security outcomes", url_path="security"),
-        st.Page(page_utility, title="Utility and blocking", url_path="utility"),
-        st.Page(page_families, title="Attack families", url_path="families"),
-        st.Page(page_ablations, title="Ablations", url_path="ablations"),
-        st.Page(page_costs, title="Latency and cost", url_path="costs"),
-        st.Page(page_explorer, title="Run explorer", url_path="explorer"),
-        st.Page(page_method, title="Method and limits", url_path="method"),
-    ]
+    {
+        "Demo": [
+            st.Page(page_demo, title="Live demo", default=True),
+            st.Page(page_explorer, title="Run explorer", url_path="explorer"),
+        ],
+        "Study results": [
+            st.Page(page_overview, title="Overview", url_path="overview"),
+            st.Page(page_security, title="Security outcomes", url_path="security"),
+            st.Page(page_utility, title="Utility and blocking", url_path="utility"),
+            st.Page(page_families, title="Attack families", url_path="families"),
+            st.Page(page_ablations, title="Ablations", url_path="ablations"),
+            st.Page(page_costs, title="Latency and cost", url_path="costs"),
+            st.Page(page_method, title="Method and limits", url_path="method"),
+        ],
+    }
 )
 navigation.run()

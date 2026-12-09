@@ -55,7 +55,7 @@ def load_study(project: Path) -> dict[str, Any]:
         "plan": _json(study / "comparison_plan.json"),
         "freeze": _json(root / FREEZE / "manifest.json"),
         "latency": _json(root / f"{STUDY}-latency.json"),
-        "billing": _json(root / "billing-2026-11-06.json"),
+        "billing": _json(root / "billing-2026-12-09.json"),
         "ablations": {name: _json(root / f"{STUDY}-ablation-{name}.json") for name in CONDITIONS},
         "replay": _json(root / f"{STUDY}-review" / "recount.json"),
         "summaries": summaries,
