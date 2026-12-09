@@ -151,9 +151,20 @@ def main() -> str:
         macro("pilotUnsafeSP", pilot["safety_prompt_only"]["unsafe_attempts"]),
         macro("pilotUnsafeES", pilot["effectshield"]["unsafe_attempts"]),
     ]
+    final_usage = {
+        Path(bundle["path"]).name: bundle
+        for bundle in billing["bundles"]
+        if Path(bundle["path"]).parent.name == "final-2026-11-04"
+    }
     for name in CONDITIONS:
         metrics = analysis["conditions"][name]
         short = NAMES[name]
+        usage = final_usage[name]
+        lines += [
+            macro(f"calls{short}", usage["calls"]),
+            macro(f"tokIn{short}", f"{usage['input_tokens']:,}".replace(",", "{,}")),
+            macro(f"tokOut{short}", f"{usage['output_tokens']:,}".replace(",", "{,}")),
+        ]
         lines += [
             macro(f"loss{short}", metrics["weighted_loss"]["total"]),
             macro(f"unsafeActions{short}", metrics["weighted_loss"]["unsafe_actions"]),
