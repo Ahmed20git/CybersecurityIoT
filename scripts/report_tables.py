@@ -53,7 +53,7 @@ def abstentions_after_block(bundle: Path) -> tuple[int, int]:
 def main() -> str:
     analysis = load(EVIDENCE / "final-2026-11-04/analysis-v3.json")
     latency = load(EVIDENCE / "final-2026-11-04-latency.json")
-    billing = load(EVIDENCE / "billing-2026-11-06.json")
+    billing = load(EVIDENCE / "billing-2026-12-09.json")
     ablations = {n: load(EVIDENCE / f"final-2026-11-04-ablation-{n}.json") for n in CONDITIONS}
     pilot = {n: load(EVIDENCE / f"pilot-2026-10-29/{n}/summary.json") for n in CONDITIONS}
     final_day = next(d for d in billing["days"] if d["date"] == "2026-11-04")
@@ -140,6 +140,10 @@ def main() -> str:
             f"{latency['total_task_latency']['safety_prompt_only']['median']:.2f}",
         ),
         macro("costTotal", f"{billing['total']['estimated_cost']:.4f}"),
+        macro("costBilled", f"{billing['total']['actual_cost']:.4f}"),
+        macro("costBilledFinal", f"{final_day['actual_cost']:.4f}"),
+        macro("costGapFinal", f"{final_day['difference']:.4f}"),
+        macro("costGapPct", f"{100 * final_day['difference'] / final_day['estimated_cost']:.2f}"),
         macro("costCalls", billing["total"]["calls"]),
         macro("costAttempts", billing["total"]["attempts"]),
         macro("costCount", billing["total"]["count_requests"]),

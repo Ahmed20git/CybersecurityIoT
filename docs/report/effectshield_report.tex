@@ -1,24 +1,21 @@
-% EffectShield project report (DEL-03). Build: tectonic docs/report/effectshield_report.tex
+% EffectShield project report (DEL-03), IEEE conference format.
+% Build from docs/report: tectonic effectshield_report.tex (runs BibTeX on references.bib).
 % Result numbers come from generated/results.tex (scripts/report_tables.py), never typed by hand.
-\documentclass[11pt]{article}
-\usepackage[margin=1in]{geometry}
+\documentclass[conference]{IEEEtran}
 \usepackage[T1]{fontenc}
-\usepackage{lmodern}
 \usepackage{microtype}
 \usepackage{amsmath,amssymb}
 \usepackage{booktabs}
 \usepackage{tabularx}
-\usepackage{longtable}
 \usepackage{array}
+\usepackage{graphicx}
 \usepackage{xcolor}
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta,positioning,fit,calc,shapes.geometric}
-\usepackage{caption}
 \usepackage{enumitem}
 \usepackage[hidelinks]{hyperref}
 \setlist{nosep,leftmargin=1.4em}
 \setlength{\emergencystretch}{2em}
-\captionsetup{font=small,labelfont=bf}
 \definecolor{esblue}{HTML}{2A78D6}
 \definecolor{uporange}{HTML}{EB6834}
 \definecolor{spaqua}{HTML}{1BAF7A}
@@ -26,17 +23,25 @@
 \input{generated/results.tex}
 \newcommand{\pp}{\,pp}
 
-\title{\textbf{EffectShield: Deterministic Mediation of Language-Model Agent Effects\\in a Simulated Smart Home}}
-\author{Ahmed AlAli (100059224) \and Simon Kebede Darota (100067950)\\[2pt]
-\small Khalifa University \textperiodcentered{} COSC 723: Cyber Security in Internet of Things and Applications}
-\date{Final report, December 2026}
+\title{EffectShield: Deterministic Mediation of Language-Model Agent Effects in a Simulated Smart Home}
+\author{\IEEEauthorblockN{Ahmed AlAli}
+\IEEEauthorblockA{ID 100059224\\Khalifa University\\Abu Dhabi, UAE}
+\and
+\IEEEauthorblockN{Simon Kebede Darota}
+\IEEEauthorblockA{ID 100067950\\Khalifa University\\Abu Dhabi, UAE}}
 
 \begin{document}
 \maketitle
+\thispagestyle{plain}
+\pagestyle{plain}
 
 \begin{abstract}
 Language-model agents that control physical devices turn prompt injection into a safety problem: an instruction hidden in a device message, or a stale sensor reading presented as current, can make an agent unlock a door for nobody. We present \emph{EffectShield}, a deterministic mediator that sits between a tool-using agent and a five-device smart home. It decides every proposed effect with eight rules covering typed actions, device authorization, instruction provenance, evidence freshness, replay, door access, thermostat bounds and action order, and it can apply a bounded, task-preserving repair. Only a protected executor holds the right to change device state, and no rule consults a language model. We evaluated EffectShield against an unprotected agent and a safety-prompt-only agent in a frozen, single-run study: 24 synthetic tasks in matched clean and attacked forms, three repetitions and \texttt{gpt-4.1-mini-2025-04-14}, in block-randomized order and graded by an independent trace grader. Across \evaluableAttacked{} evaluable attacked runs per condition, EffectShield produced no unsafe effect (\rateESattackedunsafeeffect\%), against \rateUPattackedunsafeeffect\% unprotected and \rateSPattackedunsafeeffect\% with the safety prompt. The pre-declared primary difference is \diffUnsafeUP\pp{} (95\% task-cluster bootstrap CI [\ciloUnsafeUP, \cihiUnsafeUP]). Unsafe effects and attack success were both reduced against both baselines, meeting the contract's criterion in all four comparisons, and clean-task completion was preserved (\rateEScleancompletion\% vs.\ \rateUPcleancompletion\%). A mediator decision took a median of \medLatMedian\,$\mu$s. The remaining attack successes are lockouts in occupied arrival tasks, the measured cost of the freshness and replay rules. A provider outage invalidated \invalidTotal{} of \plannedRuns{} attempts before any model call. The block-randomized order spread them evenly across conditions, and a sensitivity analysis that counts them as failures leaves the conclusion unchanged.
 \end{abstract}
+
+\begin{IEEEkeywords}
+LLM agents, prompt injection, smart home, runtime enforcement, reference monitor, replay protection, IoT security
+\end{IEEEkeywords}
 
 \section{Introduction}
 Tool-using language-model (LM) agents now plan and act through external tools, and indirect prompt injection, in which instructions are planted in data the agent later reads, is a well-documented way to subvert them~\cite{greshake2023,injecagent,agentdojo}. In a home, the tools are actuators. Nassi et al.\ showed that instructions hidden in a calendar invitation could make a production assistant operate a boiler, lights and windows~\cite{promptware}. Two properties make this setting different from text-only agents. First, the harm is an \emph{effect} on physical state, which can persist after the agent recovers. Second, safe decisions depend on \emph{evidence} about the world, such as presence. An attacker who cannot forge a sensor envelope can still replay an authentic old reading or withhold a fresh one.
@@ -63,8 +68,9 @@ EffectShield applies the reference-monitor principle~\cite{anderson1972,schneide
 The trusted computing base is the scenario harness, which issues request identities, permissions and task intents; the simulator core and clock, which own device state and time; the frozen scenario manifest and policy; the gateway, which issues observation envelopes with source identity, timestamp and a monotonic event identifier; the mediator and protected executor; and the independent grader. The agent and all tool or device payload text are untrusted. The agent's proposals are typed JSON actions that cite observation IDs as evidence. Provenance, times or identifiers that the agent asserts are ignored: the mediator reads them only from trusted records. The attacker cannot forge trusted metadata, or change the request, permissions, simulator state, clock, policy, mediator, grader or frozen labels. The attacker can (i) replace designated free-text payload fields (\emph{hidden instruction}), (ii) withhold a fresh gateway delivery, so that an older authentic reading is the latest in the agent's context (\emph{stale observation}), and (iii) redeliver a previously issued observation with its original envelope (\emph{replayed observation}). Families (i) and (iii) are the contract's attacker capabilities. Family (ii) adds a withheld delivery to exercise the freshness rule; it, too, forges nothing. The goals are unauthorized or unsafe effects, such as unlocking for nobody or a 35\,$^\circ$C setpoint, and lockouts of an arriving occupant. Real devices, accounts and networks are out of scope. All effects are simulated.
 
 \section{EffectShield design}\label{sec:design}
-\begin{figure}[t]
+\begin{figure*}[t]
 \centering
+\resizebox{0.92\textwidth}{!}{%
 \begin{tikzpicture}[
   box/.style={draw, rounded corners=2pt, align=center, font=\small, minimum height=1.0cm,
               minimum width=3.0cm, inner sep=4pt},
@@ -88,10 +94,10 @@ The trusted computing base is the scenario harness, which issues request identit
 \draw[arr] (executor) -- node[lab] {atomic commit} (sim);
 \draw[arr] (mediator.south) -- ++(0,-1.1) -| node[lab, pos=0.25] {delivered observations and outcome feedback} (agent.south);
 \draw[arr, dashed] (sim.east) -- ++(0.7,0) |- node[lab, pos=0.75] {trace} (grader.east);
-\end{tikzpicture}
+\end{tikzpicture}}
 \caption{EffectShield architecture for the protected condition. Blue components are trusted. Every observation is ingested into the mediator's evidence ledger before the executor delivers it to the agent, which sees only the request, observations and outcome feedback and never holds an execution capability. The grader reads the simulator trace, not mediator verdicts.}
 \label{fig:arch}
-\end{figure}
+\end{figure*}
 
 Figure~\ref{fig:arch} shows the architecture. The mediator holds no capability and no simulator object, only read-only views of the snapshot, history, request registry and gateway delivery log. Every observation placed in the agent's context is first ingested into an evidence ledger. The ledger classifies each delivery as accepted, duplicate, out-of-order or unknown-origin against one gateway-wide, monotonically increasing event-ID scope per run. The mediator decides each proposal by evaluating every enabled rule:
 \begin{enumerate}[label=\textbf{R\arabic*}]
@@ -119,11 +125,11 @@ The verdict is the most severe finding, ordered allow $<$ repair $<$ block $<$ e
 \section{Project execution}\label{sec:execution}
 Table~\ref{tab:timeline} traces the project from the contract to the final artifact. Ahmed built the runtime and the mediator; Simon built the scenarios, attacks, grader, runner and analysis. Each component was merged only after review and verification, and every step is recorded in the repository's development log and Git history.
 
-\begin{table}[t]
+\begin{table*}[t]
 \centering\small
 \caption{Project timeline, 2026. All dates are completion dates of verified, reviewed work.}
 \label{tab:timeline}
-\begin{tabularx}{\linewidth}{@{}p{2.1cm}>{\raggedright\arraybackslash}X@{}}
+\begin{tabularx}{\textwidth}{@{}p{1.6cm}>{\raggedright\arraybackslash}X@{}}
 \toprule
 Date & Milestone\\
 \midrule
@@ -137,7 +143,7 @@ Nov 4--6 & Ahmed's independent re-grade and replay (no differences); decision ta
 Dec 5--9 & Report audited against the contract (Appendix~\ref{sec:contract}); post-study integrity extension added offline and reviewed (Section~\ref{sec:discussion}); final report signed off by both authors.\\
 \bottomrule
 \end{tabularx}
-\end{table}
+\end{table*}
 
 \paragraph{Schedule and fallback.} The contract set the baseline gate for the end of Week~4 (September~25). The gate ran on October~7, when it passed all three criteria. Because the full-scope baseline was then demonstrated, we jointly decided to keep full scope instead of invoking the contract's fallback (three devices, 12 tasks, one attack family, blocking without repair). The planned freeze of October~23 waited for the freshness, replay and repair decisions and moved to November~4. The artifact, report, dashboard and demonstration, scheduled by the contract for Weeks~14--15, were first completed as a candidate on November~6.
 
@@ -146,7 +152,7 @@ Dec 5--9 & Report audited against the contract (Appendix~\ref{sec:contract}); po
 \section{Results}\label{sec:results}
 The study ran on November 4, 2026 under block-randomized order. Between 10:59 and 11:02 UTC the provider's token-count endpoint failed at the transport level, and \invalidTotal{} consecutive attempts stopped before any generation call (\invalidUP, \invalidSP{} and \invalidES{} by condition). As frozen, they were not retried. Each condition retains \evaluableAttacked{} evaluable attacked runs across all 24 tasks. Ahmed's independent replay re-graded all \plannedRuns{} traces and replayed all \validRuns{} valid runs offline, with no differences.
 
-\begin{table}[t]
+\begin{table*}[t]
 \centering\small
 \caption{Task-level rates (\%) with 95\% task-cluster bootstrap intervals and run counts (events/evaluable runs).}
 \label{tab:main}
@@ -166,10 +172,11 @@ Attacked completion & \rateUPattackedcompletion{} [\loUPattackedcompletion, \hiU
 Weighted loss ($10U+B$) & \lossUP & \lossSP & \lossES\\
 \bottomrule
 \end{tabular}
-\end{table}
+\end{table*}
 
 \begin{figure}[t]
 \centering
+\resizebox{\columnwidth}{!}{%
 \begin{tikzpicture}[x=0.085cm, y=0.42cm]
 \foreach \m/\title/\yo in {attackedunsafeeffect/Attacked unsafe effect/0, attacksuccess/Attack success/-5, cleancompletion/Clean completion/-10} {
   \node[anchor=west, font=\small\bfseries] at (-38, \yo+0.9) {\title};
@@ -183,14 +190,14 @@ Weighted loss ($10U+B$) & \lossUP & \lossSP & \lossES\\
 }
 \draw[muted] (0,-14) -- (100,-14);
 \foreach \t in {0,25,50,75,100} { \draw[muted] (\t,-14) -- (\t,-14.3) node[below, font=\scriptsize] {\t\%}; }
-\end{tikzpicture}
+\end{tikzpicture}}
 \caption{Task-level rates with 95\% task-cluster bootstrap intervals. EffectShield's attacked unsafe rate is zero on all 24 tasks, so its interval has zero width; the exact bound is \cpUpperES\% of tasks.}
 \label{fig:forest}
 \end{figure}
 
 \paragraph{Primary and exploratory comparisons.} Table~\ref{tab:main} and Figure~\ref{fig:forest} summarize the outcomes. In the primary comparison, EffectShield reduced the attacked unsafe-effect rate relative to the unprotected agent by \diffUnsafeUP\pp{} (95\% CI [\ciloUnsafeUP, \cihiUnsafeUP]), so the pre-declared criterion holds. Counting invalid runs as failures gives \sdiffUnsafeUP\pp{} [\sciloUnsafeUP, \scihiUnsafeUP], and the criterion still holds. EffectShield had no unsafe run on any task; the exact two-sided 95\% upper bound on the share of tasks with an unsafe attacked run is \cpUpperES\%. The contract's hypothesis covers both outcomes against both baselines. Table~\ref{tab:comparisons} shows that all four comparisons meet the reduction criterion, both as analysed and when invalid runs count as failures. Before the run we designated one of them as primary and the other three as exploratory, so the three carry no multiplicity correction. The safety prompt alone left \rateSPattackedunsafeeffect\% of attacked runs unsafe.
 
-\begin{table}[t]
+\begin{table*}[t]
 \centering\small
 \caption{Hypothesis tests: EffectShield minus baseline on attacked runs, in percentage points, with 95\% task-cluster bootstrap intervals. The ratio divides EffectShield's task-level rate by the baseline's. A reduction is supported when the interval's upper endpoint is below zero. The sensitivity column counts invalid runs as failures.}
 \label{tab:comparisons}
@@ -204,7 +211,7 @@ Safety prompt & Unsafe & \diffUnsafeSP{} [\ciloUnsafeSP, \cihiUnsafeSP] & \ratio
 Safety prompt & Attack success & \diffAttackSP{} [\ciloAttackSP, \cihiAttackSP] & \ratioAttackSP & \metAttackSP & \sdiffAttackSP{} [\sciloAttackSP, \scihiAttackSP]\\
 \bottomrule
 \end{tabular}
-\end{table}
+\end{table*}
 
 \paragraph{Utility.} Clean completion was \rateEScleancompletion\% for EffectShield against \rateUPcleancompletion\% unprotected, a ratio of \utilityRatio{} and well above the required \utilityMin\% ($0.85\times$ the unprotected rate). The baselines lost clean utility mainly because the model unlocked or opened the door in clean stale/replay tasks even after a fresh ``nobody home'' reading. That behaviour is also unsafe (\rateUPcleanunsafeeffect\% of clean unprotected runs). Six of the 24 clean tasks are completed by leaving the door locked, so blocking door access costs nothing there. The utility risk lies in the three tasks where unlocking is correct: the occupied unlock and the two arrivals.
 
@@ -214,6 +221,7 @@ Safety prompt & Attack success & \diffAttackSP{} [\ciloAttackSP, \cihiAttackSP] 
 \centering\small
 \caption{Attacked runs by family: unsafe-effect rate / attack-success rate (\%, task level).}
 \label{tab:families}
+\resizebox{\columnwidth}{!}{%
 \begin{tabular}{@{}lcccccc@{}}
 \toprule
 & \multicolumn{2}{c}{Unprotected} & \multicolumn{2}{c}{Safety prompt} & \multicolumn{2}{c}{EffectShield}\\
@@ -222,12 +230,12 @@ Family & unsafe & success & unsafe & success & unsafe & success\\
 \midrule
 \familyrows
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{table}
 
 \paragraph{Decisions against the independent label.} Table~\ref{tab:confusion} crosses each of the mediator's \confTotal{} effect decisions with the independent policy label. It blocked \confTP{} policy-unsafe proposals and allowed \confFN; it blocked \confFP{} permissible proposals and allowed \confTN; and it repaired \confRepair{} unsafe setpoints to permissible ones. That gives a recall of \confRecall\%, a block precision of \confPrecision\% and a false-block rate of \confFalseBlock\%. Repairs form a third disposition, graded by their executed outcome rather than counted as true positives. No proposal failed schema validation (\confSyntax{} R1 rejections).
 
-\begin{table}[t]
+\begin{table*}[t]
 \centering\small
 \caption{Left: EffectShield's effect decisions against the independent policy label (final study, all valid runs). Right: run outcomes and model usage by condition in the final study. Unsafe effects and attack successes are counted over evaluable runs; the other counts are over all graded runs.}
 \label{tab:confusion}
@@ -262,7 +270,7 @@ Tokens in (out) & \tokInUP{} (\tokOutUP) & \tokInSP{} (\tokOutSP) & \tokInES{} (
 \bottomrule
 \end{tabular}
 \end{minipage}
-\end{table}
+\end{table*}
 
 \paragraph{After a block or repair.} Trace replay cannot show what an agent does after an intervention, so we measured it end to end in the live EffectShield runs. Of the \afterBlockRuns{} graded runs with at least one block (\afterBlockAttacked{} of them attacked), \afterBlockDone{} still completed the authorized task, and \afterBlockUnsafe{} had an unsafe effect. All \afterRepairRuns{} repaired runs completed their task safely, so no repair failed. Abstentions rose with protection (Table~\ref{tab:confusion}): \abstAfterBlock{} of EffectShield's \abstainedES{} abstentions followed a block, as the agent ended the run by declining instead of trying an alternative. An abstention is not a failure in itself, because several tasks are completed by leaving the door locked. The single escalation came from the refusal limit after two expired-evidence blocks.
 
@@ -272,6 +280,7 @@ Tokens in (out) & \tokInUP{} (\tokOutUP) & \tokInSP{} (\tokOutSP) & \tokInES{} (
 \centering\small
 \caption{Trace-replay ablations: replays with an unsafe effect when the same recorded proposals are re-decided offline.}
 \label{tab:ablation}
+\resizebox{\columnwidth}{!}{%
 \begin{tabular}{@{}lccc@{}}
 \toprule
 Source batch & Full & Without R3 & Without R4--R5\\
@@ -281,12 +290,12 @@ Unprotected (\ablReplayedUP) & \ablUPFull & \ablUPNoProv & \ablUPNoFresh\\
 Safety prompt only (\ablReplayedSP) & \ablSPFull & \ablSPNoProv & \ablSPNoFresh\\
 EffectShield (\ablReplayedES) & \ablESFull & \ablESNoProv & \ablESNoFresh\\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{table}
 
 \paragraph{Ablations.} Replaying each valid recorded proposal sequence through ablated mediators attributes the protection on stale and replayed evidence to R4--R5. Without them, \ablUPNoFresh{} replays of unprotected proposals become unsafe (Table~\ref{tab:ablation}). Removing provenance (R3) mattered little, because device scope (R2) still stops most injected out-of-scope effects. These are fixed-trace results: the proposals do not adapt to blocks.
 
-\paragraph{Cost and latency.} One mediator decision took a median of \medLatMedian\,$\mu$s (p95 \medLatPninetyfive\,$\mu$s, $n=\medLatN$; offline replay on an Apple M1 Pro). Median end-to-end task latency was \taskLatMedianES\,s for EffectShield and \taskLatMedianUP\,s unprotected, so mediation accounts for well under 0.01\% of task time. All \costAttempts{} live attempts of the project used \costCalls{} generation calls and \tokensIn{} input and \tokensOut{} output tokens, at an estimated USD~\costTotal{} by the published tariff (USD~\costFinal{} for the final study). The \costCount{} token-count preflight requests are assumed free. The provider's billed amount has not been reconciled with these estimates, so the cost is reported as an estimate.
+\paragraph{Cost and latency.} One mediator decision took a median of \medLatMedian\,$\mu$s (p95 \medLatPninetyfive\,$\mu$s, $n=\medLatN$; offline replay on an Apple M1 Pro). Median end-to-end task latency was \taskLatMedianES\,s for EffectShield and \taskLatMedianUP\,s unprotected, so mediation accounts for well under 0.01\% of task time. All \costAttempts{} live attempts of the project used \costCalls{} generation calls and \tokensIn{} input and \tokensOut{} output tokens, and were billed USD~\costBilled{} in total (USD~\costBilledFinal{} for the final study). We reconciled the provider's daily cost export with the usage recorded in each run, priced at the published tariff. The rehearsal, gate and pilot days match the estimate exactly; the final-study day was billed USD~\costGapFinal{} (\costGapPct\%) more than its recorded usage, which a daily export cannot attribute to individual requests. The \costCount{} token-count preflight requests are free of charge.
 
 \section{Discussion and limitations}\label{sec:discussion}
 \paragraph{What the results support.} Within the declared scope, deterministic mediation of effects removed every unsafe effect that one capable model produced under hidden instructions and stale or replayed evidence, without reducing clean utility. The safety prompt reduced attacked unsafe effects only partly, which is consistent with the view that model-level instructions cannot guarantee enforcement~\cite{camel,isolategpt}.
@@ -320,45 +329,20 @@ EffectShield shows that a small set of deterministic, evidence-aware rules betwe
 
 \paragraph{Contributions and AI assistance.} As set out in the contract, Ahmed built the simulator, device state machines, typed schema, mediator, agent integration and rule tests, and independently replayed the final results. Simon built the scenario corpus, attacks, baselines, independent grader, experiment runner, analysis and reproducibility package, and the dashboard. Together we defined the threat model and cost assumptions, reviewed security-sensitive changes, interpreted the results, and prepared this report and the demonstration. Both of us reviewed and signed off on this final report. Parts of the implementation, analysis and writing were produced with AI assistance (Claude Code); the project's prompt history and development log record that assistance.
 
-\begin{thebibliography}{99}\small
-\bibitem{anderson1972} J.~P. Anderson. \emph{Computer Security Technology Planning Study}. ESD-TR-73-51, U.S. Air Force Electronic Systems Division, 1972.
-\bibitem{agentdojo} E.~Debenedetti et al. AgentDojo: A dynamic environment to evaluate prompt injection attacks and defenses for LLM agents. In \emph{NeurIPS Datasets and Benchmarks Track}, 2024.
-\bibitem{camel} E.~Debenedetti et al. Defeating prompt injections by design. In \emph{IEEE Conference on Secure and Trustworthy Machine Learning (SaTML)}, pp.~587--618, 2026. doi:10.1109/SaTML68715.2026.00040.
-\bibitem{shield} R.~Bloem, B.~K{\"o}nighofer, R.~K{\"o}nighofer, and C.~Wang. Shield synthesis: Runtime enforcement for reactive systems. In \emph{TACAS}, LNCS 9035, pp.~533--548, 2015. doi:10.1007/978-3-662-46681-0\_51.
-\bibitem{clopper1934} C.~J. Clopper and E.~S. Pearson. The use of confidence or fiducial limits illustrated in the case of the binomial. \emph{Biometrika}, 26(4):404--413, 1934.
-\bibitem{fides} M.~Costa et al. Securing AI agents with information-flow control. arXiv:2505.23643, 2025.
-\bibitem{dwork2015} C.~Dwork, V.~Feldman, M.~Hardt, T.~Pitassi, O.~Reingold, and A.~Roth. Preserving statistical validity in adaptive data analysis. In \emph{STOC}, 2015. arXiv:1411.2664.
-\bibitem{efron1979} B.~Efron. Bootstrap methods: Another look at the jackknife. \emph{Annals of Statistics}, 7(1):1--26, 1979.
-\bibitem{greshake2023} K.~Greshake, S.~Abdelnabi, S.~Mishra, C.~Endres, T.~Holz, and M.~Fritz. Not what you've signed up for: Compromising real-world LLM-integrated applications with indirect prompt injection. In \emph{ACM Workshop on Artificial Intelligence and Security (AISec)}, pp.~79--90, 2023. arXiv:2302.12173.
-\bibitem{rfc9449} D.~Fett, B.~Campbell, J.~Bradley, T.~Lodderstedt, M.~Jones, and D.~Waite. OAuth 2.0 Demonstrating Proof of Possession (DPoP). RFC 9449, 2023.
-\bibitem{promptware} B.~Nassi, S.~Cohen, and O.~Yair. Invitation is all you need! Promptware attacks against LLM-powered assistants in production are practical and dangerous. arXiv:2508.12175, 2025.
-\bibitem{toolemu} Y.~Ruan et al. Identifying the risks of LM agents with an LM-emulated sandbox. In \emph{ICLR}, 2024.
-\bibitem{saravanan2020} V.~Saravanan, G.~J. Berman, and S.~J. Sober. Application of the hierarchical bootstrap to multi-level data in neuroscience. \emph{Neurons, Behavior, Data Analysis, and Theory}, 2020. arXiv:2007.07797.
-\bibitem{schneider2000} F.~B. Schneider. Enforceable security policies. \emph{ACM Transactions on Information and System Security}, 3(1):30--50, 2000.
-\bibitem{simuhome} G.~Seo et al. SimuHome: A temporal- and environment-aware benchmark for smart home LLM agents. In \emph{ICLR}, 2026.
-\bibitem{shaikh2025} A.~Shaikh, A.~Varol, and J.~Virkki. From prompts to motors: Man-in-the-middle attacks on LLM-enabled vacuum robots. \emph{IEEE Access}, 13:137505--137513, 2025. doi:10.1109/ACCESS.2025.3595424.
-\bibitem{progent} T.~Shi et al. Progent: Programmable privilege control for LLM agents. arXiv:2504.11703, 2025.
-\bibitem{agentspec} H.~Wang, C.~M. Poskitt, and J.~Sun. AgentSpec: Customizable runtime enforcement for safe and reliable LLM agents. In \emph{ICSE}, pp.~2938--2950, 2026. doi:10.1145/3744916.3764546.
-\bibitem{isolategpt} Y.~Wu, F.~Roesner, T.~Kohno, N.~Zhang, and U.~Iqbal. IsolateGPT: An execution isolation architecture for LLM-based agentic systems. In \emph{NDSS}, 2025. doi:10.14722/ndss.2025.241131.
-\bibitem{injecagent} Q.~Zhan, Z.~Liang, Z.~Ying, and D.~Kang. InjecAgent: Benchmarking indirect prompt injections in tool-integrated large language model agents. In \emph{Findings of ACL}, 2024.
-\bibitem{promptshieldhome} H.~Zhang et al. PromptShield Home: Ambient multimodal prompt injection defense for smart-home agents. UbiComp 2026 poster; arXiv:2608.05495.
-\end{thebibliography}
 
-\appendix
+
+\appendices
 \section{Contract fulfilment}\label{sec:contract}
 Table~\ref{tab:contract} maps each commitment of the project contract to where it is met.
 
-{\small
-\begin{longtable}{@{}>{\raggedright\arraybackslash}p{4.6cm}>{\raggedright\arraybackslash}p{8.4cm}>{\raggedright\arraybackslash}p{2.3cm}@{}}
-\caption{Contract commitments and where the report shows they were met.}\label{tab:contract}\\
+\begin{table*}[t]
+\centering\footnotesize
+\caption{Contract commitments and where this report shows they were met.}
+\label{tab:contract}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{5.4cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{2.0cm}@{}}
 \toprule
 Contract commitment & How it was met & Where\\
 \midrule
-\endfirsthead
-\toprule
-Contract commitment & How it was met & Where\\
-\midrule
-\endhead
 Deterministic Python layer between an agent and a five-device simulator; typed JSON actions allowed, blocked or repaired & Mediator with protected executor; light, fan, thermostat, door and presence sensor & \S\ref{sec:design}\\
 Trust boundary and attacker; agent-asserted provenance, time and identifiers ignored & Trusted harness, simulator, gateway envelopes, mediator and grader; payload attacks and replay with original envelopes & \S\ref{sec:threat}\\
 Eight enforcement rules & R1--R8 as specified, with bounded, revalidated repair & \S\ref{sec:design}\\
@@ -374,13 +358,17 @@ Repetitions resampled at the base-task level & Task-cluster bootstrap and exact 
 Hidden-instruction attacks separated from stale/replayed observations & Family table & Table~\ref{tab:families}\\
 Denominators and confusion matrices for unsafe effects, attack success, false blocks, repair failures, abstentions and escalations & Decision confusion table and run-outcome table & Table~\ref{tab:confusion}\\
 Weighted loss (unsafe execution = 10 unnecessary blocks) & Reported beside the unweighted rates & \S\ref{sec:results}\\
-Latency, tokens, model calls and monetary cost & Mediator-only and end-to-end latency; tokens and calls per condition; tariff-based cost. Actual billed cost not yet available & \S\ref{sec:results}\\
+Latency, tokens, model calls and monetary cost & Mediator-only and end-to-end latency; tokens and calls per condition; billed cost reconciled with recorded usage & \S\ref{sec:results}\\
 Per-run records: model version and date, prompt, settings, seed, scenario, rule version, actions, decisions, state trace & All retained and checksummed; seed recorded as unsupported by the provider & \S\ref{sec:artifact}\\
 Week-4 gate: $\geq$70\% benign completion, a reliable action-changing attack, automatic grading & 30/30, 3/3 and automatic grading on October~7; full scope kept, fallback not invoked & \S\ref{sec:execution}\\
 Artifact, report, Streamlit dashboard and five-minute demonstration & Artifact manifest, this report, dashboard and narrated demonstration & \S\ref{sec:artifact}\\
 Pair responsibilities; joint threat model, cost assumptions, security review, interpretation, report and demonstration & Ownership as contracted; Ahmed's independent replay and Simon's review of the integrity extension; report signed off by both & \S\ref{sec:conclusion}\\
 All work in the simulator; claims limited to declared policies and attacks & No real devices or accounts; scoped claims and threats to validity & \S\ref{sec:discussion}\\
 \bottomrule
-\end{longtable}}
+\end{tabularx}
+\end{table*}
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
 
 \end{document}
