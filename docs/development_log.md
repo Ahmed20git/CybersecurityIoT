@@ -558,3 +558,30 @@ Simon's review, run in a temporary worktree of the branch:
 | Key handling | Per-run keys from `secrets.token_bytes`, compared with `hmac.compare_digest`; no secret in the source |
 
 The report now describes the extension in the discussion as post-study and offline, with its limits, and adds it to the timeline. The branch is not yet merged.
+
+## 2026-12-09 — Sign-off, final report and dashboard updates, submission audit
+
+Simon reported that Ahmed has signed off on the final report and asked for the report and dashboard to be updated, for an audit of anything left to run, and for the artifact manifest to be brought up to date (AI-assisted, Claude Code; no live model calls). Simon's December 5 work and Ahmed's `integrity-upgrades` branch were merged into `main` earlier the same day.
+
+- **Report:** records both authors' sign-off (DEL-04) and adds model calls and tokens per condition to the run-outcome table. Appendix A gains the pair-responsibility row, and the timeline now runs to December 9. 13 pages, no build warnings.
+- **Dashboard:**
+  - the security page shows ratios;
+  - the utility page shows run outcomes (abstentions by variant, escalations, blocks, repairs and repair failures) and outcomes after a block;
+  - the cost page shows final-study usage by condition;
+  - the method page describes the post-study integrity extension and the sign-off.
+
+  Deprecated `use_container_width` calls were replaced with `width="stretch"`. All eight pages render headless without exceptions, and the new tables show the analysis values.
+- **Presentation check:** the slide text in `docs/report/Presentation/` (not tracked) matches the evidence, including slide 18's per-condition calls, tokens, verdicts, escalation flags and refused clamp candidates. Discrepancies were reported to Simon rather than edited.
+- **Audit of remaining runs:** no new experiment is needed; the frozen study is complete and the integrity extension is outside it. The merge changed code, so the checks below were re-run on it. The demonstration's narration facts are unchanged, so the recorded video remains accurate.
+
+| Check | Result |
+| --- | --- |
+| `pytest` | 2,493 passed, 116 subtests passed |
+| `ruff check`, `ruff format --check`, `mypy` (strict, 63 files), `report_tables.py --check` | Passed |
+| Fresh Python 3.14 environment, standard library only | `analysis-v3.json`, the three ablations and the billing report regenerate byte-identically |
+| Latency replay through the merged executor | 0 verdict mismatches; median 82 µs |
+| `examples/integrity_demo.py` | All six attacks stopped or flagged |
+
+The artifact manifest is regenerated at the committed revision in a separate commit and verified there.
+
+Not done: actual billed cost (LOG-04) remains unavailable.

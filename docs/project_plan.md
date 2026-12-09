@@ -1,6 +1,6 @@
 # EffectShield phased project plan
 
-Updated 2026-12-05. **Week 4 ran from Monday September 21 to Friday September 25, 2026.** The submission window is Week 13, **November 23–27**; its exact submission day/time remains unconfirmed. The internal completion date is **Friday November 20**. All dates use Asia/Dubai.
+Updated 2026-12-09. **Week 4 ran from Monday September 21 to Friday September 25, 2026.** The submission window is Week 13, **November 23–27**; its exact submission day/time remains unconfirmed. The internal completion date is **Friday November 20**. All dates use Asia/Dubai.
 
 Aim for a complete deliverable candidate by **Friday November 6 (Week 10)**, joint review by **Friday November 13 (Week 11)**, and all corrections and internal sign-off by **Friday November 20 (Week 12)**. Week 13 is reserved for submission. The earlier proposal's Week 5 gate is superseded by the [revised contract](reference/EffectShield_Revised_Research_Project_Contract.docx)'s Week 4 gate. The original contract's Weeks 14–15 delivery schedule remains source history; the agreed Week 13 deadline and Weeks 10–12 completion goal control this plan. Technical scope, research deliverables and acceptance criteria remain unchanged.
 
@@ -184,7 +184,13 @@ Next: joint review of the report's interpretation and security claims (DEL-04), 
 
 At Simon's request the report was checked clause by clause against the project contract and extended to present the whole project. The audit found four commitments that the report did not yet show: end-to-end task completion after a block or repair, the repair-failure, abstention and escalation counts, the ratios beside the differences, and token totals. The analysis (`analysis-v3.json`) now measures the first two without changing any earlier value, and the report presents all four. The report also gains a project timeline, the research question and hypothesis as contracted, the test of all four comparisons against both baselines, the run-record contents, and Appendix A, which maps every contract commitment to where it is met (13 pages).
 
-Still open: the provider's billed amounts for LOG-04, which the contract requires as actual monetary cost, and recorded joint review of the final report (DEL-04).
+Still open: the provider's billed amounts for LOG-04, which the contract requires as actual monetary cost.
+
+## Sign-off and submission preparation, December 9
+
+Ahmed's post-study integrity extension (`integrity-upgrades`, December 6) was reviewed and merged into `main`; it leaves the mediator, its policy and the frozen results unchanged. Simon reported on December 9 that Ahmed has signed off on the final report. The report now records the joint sign-off and adds per-condition model calls and tokens. The dashboard now shows run outcomes, outcomes after a block or repair, ratios, final-study usage by condition, and the extension. The artifact manifest was regenerated at the final revision. The full test suite, the evidence audits and the clean-environment regeneration were re-run on the merged code (see the [development log](development_log.md)).
+
+Remaining: record the presentation. The billed cost (LOG-04) stays an estimate until the provider's amounts are available.
 
 ## Phase gates
 

@@ -1,6 +1,6 @@
 # EffectShield research report — summary
 
-Updated 2026-12-05. The full report is [`report/effectshield_report.pdf`](report/effectshield_report.pdf), built from [`report/effectshield_report.tex`](report/effectshield_report.tex). Its results come from `report/generated/results.tex`, which `scripts/report_tables.py` generates from retained evidence. This page summarizes the report for readers of the repository. Simon leads evaluation and writing and Ahmed leads the runtime and mediator; both still have to review the report's interpretation and its security claims (DEL-04). The report is a complete candidate awaiting that joint review; it has not been accepted.
+Updated 2026-12-09. The full report is [`report/effectshield_report.pdf`](report/effectshield_report.pdf), built from [`report/effectshield_report.tex`](report/effectshield_report.tex). Its results come from `report/generated/results.tex`, which `scripts/report_tables.py` generates from retained evidence. This page summarizes the report for readers of the repository. Simon leads evaluation and writing and Ahmed leads the runtime and mediator; both reviewed the report's interpretation and security claims, and both signed off on the final report (DEL-04, reported by Simon on December 9).
 
 ## Question and claim boundary
 
@@ -41,6 +41,10 @@ Ahmed's [independent recount and replay](../artifacts/local/evaluation/final-202
 - One team designed the rules, the corpus and the grader. Splits, a held-out pilot, frozen goals and a single frozen run limit the alignment between rule design and test tasks, but do not remove it.
 - 24 tasks at temperature 0 give limited independent information. The task-cluster bootstrap reflects this.
 - The outage removed 22% of attempts independently of condition. The sensitivity line bounds its effect.
+
+## Post-study extension
+
+After the study, Ahmed added an opt-in integrity layer (`src/effectshield/integrity/`, see [integrity upgrades](integrity_upgrades.md)), motivated by man-in-the-middle attacks on LLM-controlled robots (Shaikh, Varol and Virkki, IEEE Access 13, 2025). It signs sensor readings and approved commands, lets a device-side guard re-check the door and thermostat rules on verified readings, and reports success only on a signed acknowledgement. In six scripted offline attacks it stopped or flagged every attack. It is not part of the frozen study and was not run with a live model.
 
 ## Contract fulfilment
 
