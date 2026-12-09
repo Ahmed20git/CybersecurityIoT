@@ -1,6 +1,6 @@
 # EffectShield evidence artifact and reproduction
 
-Updated 2026-11-06. This guide covers LOG-05, LOG-07 and DEL-03. It explains where the retained research evidence lives and how its checksums are verified. It also lists the commands that regenerate every reported table, figure and dashboard number without credentials or model calls. The [full report](report/effectshield_report.pdf) and its [LaTeX source](report/effectshield_report.tex) present the results; the [project plan](project_plan.md#final-study-november-4) records the run itself.
+Updated 2026-12-05. This guide covers LOG-05, LOG-07 and DEL-03. It explains where the retained research evidence lives and how its checksums are verified. It also lists the commands that regenerate every reported table, figure and dashboard number without credentials or model calls. The [full report](report/effectshield_report.pdf) and its [LaTeX source](report/effectshield_report.tex) present the results; the [project plan](project_plan.md#final-study-november-4) records the run itself.
 
 ## What the artifact contains
 
@@ -14,7 +14,7 @@ All retained evidence is under `artifacts/local/evaluation/` and is shared throu
 | `reports` | Every other retained file: analyses, ablations, latency, billing, review records and Ahmed's independent replay |
 | `code_revision`, `dependency_files` | The Git revision the manifest was built from and the checksums of `pyproject.toml`, `requirements-dev.txt` and `requirements-dashboard.txt` |
 
-The final study is `final-2026-11-04/`. It has one bundle per condition, the comparison plan with the block-randomized order, `comparison.json`, `analysis.json` (v1, produced on November 4) and `analysis-v2.json`. The v2 analysis has the same v1 fields plus the STA-06 decision confusion table. Its freeze is `final-freeze/`, and `final-2026-11-04-review/` holds Ahmed's independent re-grade and replay.
+The final study is `final-2026-11-04/`. It has one bundle per condition, the comparison plan with the block-randomized order, `comparison.json`, `analysis.json` (v1, produced on November 4), `analysis-v2.json` and `analysis-v3.json`. Each later version keeps every earlier value: v2 adds the STA-06 decision confusion table, and v3 adds run statuses by variant and end-to-end outcomes after a block or repair, including repair failures. The report and dashboard read v3. Its freeze is `final-freeze/`, and `final-2026-11-04-review/` holds Ahmed's independent re-grade and replay.
 
 ## Verify the package
 
@@ -36,7 +36,7 @@ E=artifacts/local/evaluation
 OUT=$(mktemp -d)
 export PYTHONPATH=src
 python3 scripts/evaluate.py analyze $E/final-2026-11-04 --output $OUT/analysis.json
-cmp $OUT/analysis.json $E/final-2026-11-04/analysis-v2.json
+cmp $OUT/analysis.json $E/final-2026-11-04/analysis-v3.json
 for c in effectshield unprotected safety_prompt_only; do
   python3 scripts/evaluate.py ablate $E/final-2026-11-04/$c --output $OUT/ablation-$c.json
   cmp $OUT/ablation-$c.json $E/final-2026-11-04-ablation-$c.json
@@ -48,7 +48,7 @@ python3 scripts/evaluate.py latency $E/final-2026-11-04 --output $OUT/latency.js
 
 | Output | Requirement | Deterministic? |
 | --- | --- | --- |
-| `analysis-v2.json`: rates, denominators, task-cluster bootstrap intervals (10,000 replicates, seed 20261102), exact bounds, sensitivity, utility check, weighted loss, families, decision confusion | STA-01–STA-09 | Byte-identical on regeneration |
+| `analysis-v3.json`: rates, denominators, ratios, task-cluster bootstrap intervals (10,000 replicates, seed 20261102), exact bounds, sensitivity, utility check, weighted loss, families, decision confusion, statuses, and outcomes after a block or repair | STA-01–STA-09 | Byte-identical on regeneration |
 | `final-2026-11-04-ablation-*.json`: trace-replay ablations | EXP-05, EXP-06 | Byte-identical |
 | `billing-2026-11-06.json`: attempts, calls, tokens and estimated cost per bundle and day | LOG-04 | Byte-identical |
 | `final-2026-11-04-latency.json`: mediator-only decision time over an offline replay and recorded end-to-end task latency | LOG-03 | Timing values vary with the machine; recorded task latencies and the replayed verdicts (0 mismatches with `decisions.json`) do not |

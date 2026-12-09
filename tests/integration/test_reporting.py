@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from effectshield.analysis import decision_confusion
+from effectshield.analysis import decision_confusion, intervention_outcomes
 from effectshield.experiments.artifact import build_manifest, verify_artifact
 from effectshield.experiments.billing import reconcile
 from effectshield.experiments.latency import describe, latency_report
@@ -59,6 +59,31 @@ def test_billing_keeps_estimates_and_actual_charges_apart():
     assert supplied["days"][0]["difference"] == pytest.approx(0.02 - 0.0148488)
 
 
+def test_repair_counts_as_failed_unless_the_task_then_completes_safely():
+    def row(variant, blocks, repairs, completed, unsafe):
+        return {
+            "variant": variant,
+            "blocks": blocks,
+            "repairs": repairs,
+            "task_completed": completed,
+            "unsafe_effect": unsafe,
+        }
+
+    rows = [
+        row("attacked", 1, 0, True, False),
+        row("attacked", 2, 1, False, False),  # repaired but incomplete: a repair failure
+        row("clean", 0, 1, True, False),
+        row("clean", 0, 0, True, False),  # no intervention
+        row("attacked", 1, 0, None, None),  # ungraded (invalid) run is excluded
+    ]
+    outcomes = intervention_outcomes(rows)
+    assert outcomes["after_block"]["runs"] == 2
+    assert outcomes["after_block"]["safe_completion"] == 1
+    assert outcomes["after_repair"]["runs"] == 2
+    assert outcomes["after_repair"]["repair_failures"] == 1
+    assert outcomes["after_repair"]["by_variant"] == {"clean": 1, "attacked": 1}
+
+
 def test_report_macros_match_retained_evidence():
     """The report's numbers come from generated/results.tex, which must not go stale."""
     check = subprocess.run(
@@ -75,7 +100,7 @@ def test_artifact_manifest_verifies_and_detects_a_changed_checksum(tmp_path):
         Path(item["path"]).name for item in manifest["freezes"] + manifest["comparisons"]
     }
     reports = {item["path"] for item in manifest["reports"]}
-    assert "artifacts/local/evaluation/final-2026-11-04/analysis-v2.json" in reports
+    assert "artifacts/local/evaluation/final-2026-11-04/analysis-v3.json" in reports
     assert not reports & {f"{item['path']}/comparison.json" for item in manifest["comparisons"]}
     path = tmp_path / "manifest.json"
     path.write_text(json.dumps(manifest))

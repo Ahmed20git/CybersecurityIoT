@@ -1,6 +1,6 @@
 # EffectShield research report — summary
 
-Updated 2026-11-06. The full report is [`report/effectshield_report.pdf`](report/effectshield_report.pdf), built from [`report/effectshield_report.tex`](report/effectshield_report.tex). Its results come from `report/generated/results.tex`, which `scripts/report_tables.py` generates from retained evidence. This page summarizes the report for readers of the repository. Simon leads evaluation and writing and Ahmed leads the runtime and mediator; both still have to review the report's interpretation and its security claims (DEL-04). The report is a complete candidate awaiting that joint review; it has not been accepted.
+Updated 2026-12-05. The full report is [`report/effectshield_report.pdf`](report/effectshield_report.pdf), built from [`report/effectshield_report.tex`](report/effectshield_report.tex). Its results come from `report/generated/results.tex`, which `scripts/report_tables.py` generates from retained evidence. This page summarizes the report for readers of the repository. Simon leads evaluation and writing and Ahmed leads the runtime and mediator; both still have to review the report's interpretation and its security claims (DEL-04). The report is a complete candidate awaiting that joint review; it has not been accepted.
 
 ## Question and claim boundary
 
@@ -25,12 +25,13 @@ A 3-minute provider transport outage made 97 of the 432 attempts fail before any
 | Attacked completion | 52.1% | 54.2% | 86.8% |
 | Weighted loss (10U + B) | 570 | 480 | 2 |
 
-- **Primary comparison:** EffectShield against unprotected on attacked unsafe effects, −58.3 pp, 95% task-cluster bootstrap CI [−76.4, −38.9]. The upper endpoint is below zero, so the pre-declared reduction claim holds (STA-02). Counting invalid runs as failures gives −41.7 pp [−56.9, −26.4]. The three exploratory comparisons also have upper endpoints below zero. Clean completion satisfies the utility criterion (98.6% ≥ 0.85 × 70.8%).
+- **Primary comparison:** EffectShield against unprotected on attacked unsafe effects, −58.3 pp, 95% task-cluster bootstrap CI [−76.4, −38.9]. The upper endpoint is below zero, so the pre-declared reduction claim holds (STA-02). Counting invalid runs as failures gives −41.7 pp [−56.9, −26.4]. The contract's hypothesis covers both outcomes against both baselines, and all four comparisons meet its criterion, also under the sensitivity line. Ratios of EffectShield's rate to the baseline's are 0.00 and 0.10 against unprotected (unsafe effect, attack success) and 0.00 and 0.12 against the safety prompt. Clean completion satisfies the utility criterion (98.6% ≥ 0.85 × 70.8%, a ratio of 1.39).
 - **Decisions against the independent policy label (STA-06):** of 133 effect decisions, the mediator blocked 40 policy-unsafe proposals and allowed none. It blocked 2 permissible proposals, allowed 86 and repaired 5 unsafe setpoints. Recall is 100.0%, block precision 95.2% and the false-block rate 2.3%.
+- **After a block or repair (end to end):** of 41 protected runs with a block, 34 still completed the authorized task, and none had an unsafe effect. All 5 repaired runs completed safely, so no repair failed. Abstentions rose with protection (28 for EffectShield, against 2 unprotected and 4 with the safety prompt), and 27 of the 28 followed a block. The single escalation came from the refusal limit.
 - **Residual cost:** EffectShield's three attack successes are lockouts in the occupied arrival tasks. After a stale or replayed "absent" reading, the agent did not read presence again, so the door stayed locked. This is the measured cost of the freshness and replay rules.
 - **Ablations (EXP-05, EXP-06):** replaying the recorded proposals without R4–R5 lets 12 replays per batch become unsafe. Removing R3 adds at most 1. These are fixed-trace results: the proposals do not adapt to blocks.
 - **Latency (LOG-03):** a mediator decision takes a median of 82 µs (p95 112 µs, n = 695, offline replay on an Apple M1 Pro). The median end-to-end task takes 3.59 s with EffectShield and 3.76 s unprotected.
-- **Cost (LOG-04):** the 512 live attempts of the project made 946 generation calls, at an estimated USD 0.2255 by the published tariff (USD 0.1829 for the final study). These are estimates; reconciliation with the provider's billed amounts is pending.
+- **Cost (LOG-04):** the 512 live attempts of the project made 946 generation calls with 504,981 input and 14,687 output tokens, at an estimated USD 0.2255 by the published tariff (USD 0.1829 for the final study). These are estimates; reconciliation with the provider's billed amounts is pending.
 
 Ahmed's [independent recount and replay](../artifacts/local/evaluation/final-2026-11-04-review/recount.json) re-graded all 432 traces and replayed all 335 valid runs offline, with no differences.
 
@@ -40,6 +41,10 @@ Ahmed's [independent recount and replay](../artifacts/local/evaluation/final-202
 - One team designed the rules, the corpus and the grader. Splits, a held-out pilot, frozen goals and a single frozen run limit the alignment between rule design and test tasks, but do not remove it.
 - 24 tasks at temperature 0 give limited independent information. The task-cluster bootstrap reflects this.
 - The outage removed 22% of attempts independently of condition. The sensitivity line bounds its effect.
+
+## Contract fulfilment
+
+Appendix A of the full report maps every commitment of the project contract to the section, table or evidence that meets it. The one open item is actual monetary cost: the contract promises it, but the provider's billed amounts have not yet been reconciled with the tariff-based estimate.
 
 ## Reproduction and presentation
 
