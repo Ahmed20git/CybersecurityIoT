@@ -89,7 +89,7 @@
       "path": "artifacts/local/evaluation/pilot-2026-10-29/unprotected"
     }
   ],
-  "code_revision": "289138e9eb417896d890f67239bd400c5c650b62",
+  "code_revision": "b4b24f4b085d1a6ad3920f2698050e04666b433e",
   "comparisons": [
     {
       "comparison_sha256": "4707055d80d36345ef5f022500eb36783a351a978181a3e85357f6eb263a6e20",
@@ -137,6 +137,10 @@
     {
       "path": "artifacts/local/evaluation/final-2026-11-04/analysis-v2.json",
       "sha256": "01cd383564de76d819a11f0c3383f94ce841fbd48551bc70b099adba959919fc"
+    },
+    {
+      "path": "artifacts/local/evaluation/final-2026-11-04/analysis-v3.json",
+      "sha256": "bdd47fb206845a26282d87edb1f9583abcd3ada4eba777521cb7e70868254b80"
     },
     {
       "path": "artifacts/local/evaluation/final-2026-11-04/analysis.json",
