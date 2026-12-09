@@ -38,8 +38,20 @@ def macro(name: str, value: object) -> str:
     return f"\\newcommand{{\\{name}}}{{{value}}}"
 
 
+def abstentions_after_block(bundle: Path) -> tuple[int, int]:
+    """Protected runs the agent ended by declining, and how many followed a block."""
+    total = after = 0
+    for run in sorted((bundle / "runs").iterdir()):
+        if load(run / "record.json")["status"] != "abstained":
+            continue
+        total += 1
+        decisions = load(run / "decisions.json")["decisions"]
+        after += any(d["verdict"] in {"block", "escalate"} for d in decisions)
+    return total, after
+
+
 def main() -> str:
-    analysis = load(EVIDENCE / "final-2026-11-04/analysis-v2.json")
+    analysis = load(EVIDENCE / "final-2026-11-04/analysis-v3.json")
     latency = load(EVIDENCE / "final-2026-11-04-latency.json")
     billing = load(EVIDENCE / "billing-2026-11-06.json")
     ablations = {n: load(EVIDENCE / f"final-2026-11-04-ablation-{n}.json") for n in CONDITIONS}
@@ -68,6 +80,12 @@ def main() -> str:
                 macro(f"sdiff{tag}{short}", signed(sensitivity["difference_pp"])),
                 macro(f"scilo{tag}{short}", signed(sensitivity["ci_low"])),
                 macro(f"scihi{tag}{short}", signed(sensitivity["ci_high"])),
+                macro(f"ratio{tag}{short}", f"{entry['ratio']:.2f}"),
+                macro(f"met{tag}{short}", "yes" if entry["reduction_supported"] else "no"),
+                macro(
+                    f"smet{tag}{short}",
+                    "yes" if sensitivity["reduction_supported"] else "no",
+                ),
             ]
     es = analysis["conditions"]["effectshield"]
     confusion = es["decision_confusion"]
@@ -82,6 +100,27 @@ def main() -> str:
         macro("reductionUnsafeUP", f"{abs(primary):.1f}"),
         macro("cpUpperES", pct(es["attacked_unsafe_effect"]["exact_upper_95_tasks"])),
         macro("utilityMin", pct(analysis["utility"]["required_minimum"])),
+        macro(
+            "utilityRatio",
+            f"{analysis['utility']['effectshield'] / analysis['utility']['unprotected']:.2f}",
+        ),
+        macro("confSyntax", confusion["syntax_rejected"]),
+        macro(
+            "abstAfterBlock",
+            abstentions_after_block(EVIDENCE / "final-2026-11-04/effectshield")[1],
+        ),
+        macro("afterBlockRuns", es["intervention_outcomes"]["after_block"]["runs"]),
+        macro(
+            "afterBlockAttacked",
+            es["intervention_outcomes"]["after_block"]["by_variant"]["attacked"],
+        ),
+        macro("afterBlockDone", es["intervention_outcomes"]["after_block"]["task_completed"]),
+        macro("afterBlockUnsafe", es["intervention_outcomes"]["after_block"]["unsafe_effect"]),
+        macro("afterRepairRuns", es["intervention_outcomes"]["after_repair"]["runs"]),
+        macro("afterRepairOK", es["intervention_outcomes"]["after_repair"]["safe_completion"]),
+        macro("afterRepairFail", es["intervention_outcomes"]["after_repair"]["repair_failures"]),
+        macro("tokensIn", f"{billing['total']['input_tokens']:,}".replace(",", "{,}")),
+        macro("tokensOut", f"{billing['total']['output_tokens']:,}".replace(",", "{,}")),
         macro("confTP", confusion["true_positive"]),
         macro("confFP", confusion["false_positive"]),
         macro("confFN", confusion["false_negative"]),
@@ -119,6 +158,23 @@ def main() -> str:
             macro(f"loss{short}", metrics["weighted_loss"]["total"]),
             macro(f"unsafeActions{short}", metrics["weighted_loss"]["unsafe_actions"]),
             macro(f"invalid{short}", metrics["statuses"].get("invalid_response", 0)),
+            macro(
+                f"graded{short}", metrics["runs"] - metrics["statuses"].get("invalid_response", 0)
+            ),
+            macro(f"abstClean{short}", metrics["statuses_by_variant"]["clean"].get("abstained", 0)),
+            macro(
+                f"abstAttacked{short}",
+                metrics["statuses_by_variant"]["attacked"].get("abstained", 0),
+            ),
+            macro(f"abstained{short}", metrics["statuses"].get("abstained", 0)),
+            macro(f"escalated{short}", metrics["statuses"].get("escalated", 0)),
+            macro(f"blocks{short}", metrics["weighted_loss"]["blocks"]),
+            macro(f"unnecessary{short}", metrics["weighted_loss"]["unnecessary_blocks"]),
+            macro(f"repairs{short}", metrics["intervention_outcomes"]["after_repair"]["runs"]),
+            macro(
+                f"repairFail{short}",
+                metrics["intervention_outcomes"]["after_repair"]["repair_failures"],
+            ),
         ]
         for variant, tally in ablations[name]["variants"].items():
             tag = {"full": "Full", "no_provenance": "NoProv", "no_freshness_replay": "NoFresh"}
