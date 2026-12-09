@@ -93,6 +93,10 @@ def reconcile(bundles: list[Path], actual: dict[str, Any] | None = None) -> dict
                 "difference": None if billed is None else round(billed - by_day[day], 10),
             }
         )
+    billed_days = [None if actual is None else actual.get(day) for day in sorted(by_day)]
+    if billed_days and all(isinstance(amount, (int, float)) for amount in billed_days):
+        total["actual_cost"] = round(sum(float(amount) for amount in billed_days if amount), 10)
+        total["difference"] = round(total["actual_cost"] - total["estimated_cost"], 10)
     return {
         "schema_version": BILLING_SCHEMA_VERSION,
         "pricing": {

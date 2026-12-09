@@ -1,0 +1,6 @@
+{
+  "_source": "OpenAI organization cost exports (daily, UTC, USD) for the API key used in every live run, supplied by Ahmed AlAli and recorded on 2026-12-09: export for 2026-10-04 to 2026-11-03 (billed days 2026-10-07 and 2026-10-29) and export for 2026-11-04. Organization identifiers are not reproduced.",
+  "2026-10-07": 0.0197984,
+  "2026-10-29": 0.0228088,
+  "2026-11-04": 0.183328
+}

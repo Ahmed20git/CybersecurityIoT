@@ -57,6 +57,14 @@ def test_billing_keeps_estimates_and_actual_charges_apart():
     assert unavailable["total"]["count_requests"] > 0
     supplied = reconcile(bundles, {"2026-10-07": 0.02, "_source": "synthetic test value"})
     assert supplied["days"][0]["difference"] == pytest.approx(0.02 - 0.0148488)
+    assert supplied["total"]["actual_cost"] == pytest.approx(0.02)
+    assert supplied["total"]["difference"] == pytest.approx(0.02 - 0.0148488)
+    assert "actual_cost" not in unavailable["total"]
+    partial = reconcile(
+        [EVIDENCE / "live-baseline/gate", EVIDENCE / "pilot-2026-10-29/unprotected"],
+        {"2026-10-07": 0.02},
+    )
+    assert "actual_cost" not in partial["total"]  # no billed total unless every day is billed
 
 
 def test_repair_counts_as_failed_unless_the_task_then_completes_safely():
