@@ -677,3 +677,11 @@ Simon approved OpenAI's neural text-to-speech for the narration, with the sound 
 `narrate` placed each clip 0.3 s after its caption begins and held the video on its last frame wherever a clip ran longer than its segment. It retimed the captions and normalised loudness to −16 LUFS. Result: `effectshield_live_demo_narrated.mp4` (captions burned in) and `effectshield_live_demo_narrated_clean.mp4` (soft captions), both 6:10 at 2560×1440.
 
 Silence detection shows speech starting 0.30–0.36 s after its caption for 25 lines and about 0.9 s for two clips with leading silence; the first line starts at 0.3 s. Every line ends before the next caption, so voice and subtitles stay in step.
+
+## 2026-12-09 — Faster narrated video (4:04)
+
+Simon found the narrated video too slow, with long gaps between lines, and asked for the same content in about four minutes. `narrate` gains two options:
+- `--tempo` trims silence at each clip's edges and speeds the voice up without changing its pitch (`atempo`).
+- `--fit` makes every segment exactly as long as its line plus a 0.1 s lead and a 0.25 s gap. The screen recording is fast-forwarded to fit (at most 4×) and holds its last frame for 0.8 s, so each played column still ends on its verdict.
+
+With `--tempo 1.2 --fit`, the narrated videos are 4:04, down from 6:10, with the same 28 captions, voice clips and screen recording. Silence detection shows each line starting 0.10–0.14 s after its caption. The end frame of every caption was inspected: each verdict is on screen.

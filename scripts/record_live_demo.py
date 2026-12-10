@@ -416,8 +416,15 @@ def voice(folder: Path, name: str, model: str) -> None:
         print(f"{target.name}  {duration(target):.1f} s")
 
 
-def narrate(out: Path, audio: Path) -> None:
-    """Attach narration to the clean master, producing narrated videos with captions."""
+def narrate(out: Path, audio: Path, tempo: float = 1.0, fit: bool = False) -> None:
+    """Attach narration to the clean master, producing narrated videos with captions.
+
+    With per-caption clips, ``tempo`` speeds the voice up without changing its pitch,
+    after trimming silence at each clip's edges. ``fit`` makes every segment exactly
+    as long as its line plus a short gap: the screen recording is fast-forwarded to
+    fit (at most 4x) and ends on its last frame for a moment, or is held there when
+    the line is the longer of the two.
+    """
     master, srt = out / MASTER, out / SUBTITLES
     texts = [part["text"] for part in segments()]
     spans = read_srt(srt)
@@ -441,29 +448,50 @@ def narrate(out: Path, audio: Path) -> None:
     work.mkdir(exist_ok=True)
     pieces, sounds, new_spans = [], [], []
     clock = 0.0
+    lead, gap, hold = (0.1, 0.25, 0.8) if fit else (0.3, 0.5, 0.0)
     total = duration(master)
     bounds = [span[0] for span in spans] + [total]
     for index in range(len(spans)):
         start, following = bounds[index], bounds[index + 1]
         length = following - start
         clip = clips.get(index + 1)
+        if clip and (tempo != 1.0 or fit):
+            trimmed = work / f"c{index:02d}.wav"
+            edge = "silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.05"
+            run(
+                ["-i", str(clip), "-af", f"{edge},areverse,{edge},areverse,atempo={tempo}"]
+                + ["-c:a", "pcm_s16le", str(trimmed)]
+            )
+            clip = trimmed
         spoken = duration(clip) if clip else 0.0
-        needed = max(length, spoken + 0.8)  # 0.3 s lead-in, 0.5 s breath after
+        speed = 1.0
+        if fit:
+            needed = lead + spoken + gap
+            if length > needed - hold:
+                speed = min(length / (needed - hold), 4.0)
+                needed = max(needed, length / speed + hold)
+        else:
+            needed = max(length, lead + spoken + gap)
+        shown = length / speed
         piece = work / f"v{index:02d}.mp4"
         run(
             ["-ss", f"{start:.3f}", "-t", f"{length:.3f}", "-i", str(master), "-an", "-sn"]
-            + ["-vf", f"tpad=stop_mode=clone:stop_duration={needed - length:.3f},fps={FPS}"]
+            + [
+                "-vf",
+                f"setpts=PTS/{speed:.4f},fps={FPS},"
+                f"tpad=stop_mode=clone:stop_duration={max(needed - shown, 0):.3f}",
+            ]
             + ["-t", f"{needed:.3f}", *ENCODE, str(piece)]
         )
         sound = work / f"a{index:02d}.wav"
         source = ["-i", str(clip)] if clip else ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=mono"]
         run(
-            [*source, "-af", "adelay=300,apad,aresample=48000", "-ac", "1"]
+            [*source, "-af", f"adelay={int(lead * 1000)},apad,aresample=48000", "-ac", "1"]
             + ["-t", f"{needed:.3f}", "-c:a", "pcm_s16le", str(sound)]
         )
         pieces.append(piece)
         sounds.append(sound)
-        new_spans.append((clock, clock + needed - 0.15))
+        new_spans.append((clock, clock + needed - 0.05))
         clock += needed
     (work / "video.txt").write_text("".join(f"file '{p.resolve()}'\n" for p in pieces))
     (work / "audio.txt").write_text("".join(f"file '{s.resolve()}'\n" for s in sounds))
@@ -490,6 +518,10 @@ def main() -> None:
     narrator = commands.add_parser("narrate", help="Attach a voice-over")
     narrator.add_argument("out", type=Path, help="Directory holding the recorded master")
     narrator.add_argument("audio", type=Path, help="One audio file, or a folder of clips")
+    narrator.add_argument("--tempo", type=float, default=1.0, help="Voice speed, e.g. 1.2")
+    narrator.add_argument(
+        "--fit", action="store_true", help="Fit each segment to its line, fast-forwarding video"
+    )
     speaker = commands.add_parser("voice", help="Read the captions with OpenAI text-to-speech")
     speaker.add_argument("folder", type=Path, help="Where to write 01.wav, 02.wav, ...")
     speaker.add_argument("--voice", default="ash")
@@ -502,7 +534,7 @@ def main() -> None:
     elif args.command == "voice":
         voice(args.folder, args.voice, args.model)
     else:
-        narrate(args.out, args.audio)
+        narrate(args.out, args.audio, args.tempo, args.fit)
 
 
 if __name__ == "__main__":
